@@ -317,6 +317,9 @@ def bench_pairwise(
     methods: str = typer.Option("judge,jury,chateval,committee", help="Comma-separated methods"),
     max_calls: Optional[int] = typer.Option(None, min=0, help="Maximum live provider attempts"),
     limit: Optional[int] = typer.Option(None, min=1, help="Use the first N pairs in the split"),
+    pairs_count: Optional[int] = typer.Option(
+        None, "--pairs", min=1, help="Stratified subset; retain original variants for selected pairs.",
+    ),
     position_only: bool = typer.Option(False, help="Run both orders without verbosity or tone"),
     results_dir: Optional[Path] = typer.Option(None, help="Directory for per-split JSON results"),
 ):
@@ -339,6 +342,15 @@ def bench_pairwise(
     os.environ.setdefault("CONDORIUM_RPM", "30")
     output = results_dir or root / "results"
     try:
+        if limit is not None and pairs_count is not None:
+            raise ValueError("Use --pairs or --limit, not both")
+        live_remaining = None
+        if ceiling := os.getenv("CONDORIUM_PAIRWISE_CACHE_ROW_CEILING"):
+            rows = 0
+            for cache_path in Path(os.environ["CONDORIUM_CACHE"]).resolve().glob("*.jsonl"):
+                with cache_path.open("rb") as cache:
+                    rows += sum(bool(line.strip()) for line in cache)
+            live_remaining = max(0, int(ceiling) - rows)
         previous = output / f"{checked_split}.json"
         previous_report = json.loads(previous.read_text(encoding="utf-8")) if previous.is_file() else None
         pairs = load_pairs(root / "data", split=checked_split, limit=limit)
@@ -349,6 +361,7 @@ def bench_pairwise(
             pairs, rubrics,
             split=checked_split, seeds=seed_values, methods=tuple(m.strip() for m in methods.split(",")),
             limit=limit, position_only=position_only, max_calls=max_calls,
+            pair_count=pairs_count, max_live_calls=live_remaining,
             previous_report=previous_report,
         )
         write_results(report, output, iterations_path=root / "iterations.yaml")
@@ -362,8 +375,12 @@ def bench_pairwise(
                    "later with the same cache.", err=True)
         raise typer.Exit(75)
     elif report["limited_methods"]:
-        message = ("Replayed cached decisions; remaining requests are not cached."
-                   if max_calls == 0 else "Call limit reached. Rerun with the same cache to finish.")
+        if live_remaining is not None:
+            message = "Call limit reached. Saved partial results without exceeding the live budget."
+        else:
+            message = ("Replayed cached decisions; remaining requests are not cached."
+                       if max_calls == 0 else
+                       "Call limit reached. Rerun with the same cache to finish.")
         typer.echo(message, err=True)
 
 

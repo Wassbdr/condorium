@@ -116,6 +116,13 @@ def _render_split(report: dict) -> str:
     ]
     if report["position_only"]:
         lines.append("Position-only run. Verbosity and tone were not measured.")
+    if subset := report.get("subset"):
+        lines.append(
+            f"Stratified subset of {subset['population']} pairs (selection seed {subset['seed']}): "
+            f"{subset['synthetic']} synthetic, {subset['iclr']} ICLR."
+        )
+        if not report["position_only"]:
+            lines.append("All original tone and verbosity variants of selected pairs were retained.")
     if report.get("reference_budget") == "v1":
         lines.append("References replay the protocol v1 token targets from the same evaluation set.")
     if report.get("committee_protocol") in ("v3", "v4"):

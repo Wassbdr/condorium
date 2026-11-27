@@ -36,12 +36,14 @@ from ..prompts import load_prompt, render
 from .pairset import (
     DATASET_VERSION,
     PAPER_RUBRIC,
+    SUBSET_SEED,
     Pair,
     Rubric,
     Split,
     Variant,
     build_variants,
     position_variants,
+    stratified_pairs,
 )
 
 METHODS = ("judge", "jury", "chateval", "committee")
@@ -176,12 +178,17 @@ def run_pairwise(
     methods: Sequence[str] = METHODS,
     max_calls: int | None = None,
     limit: int | None = None,
+    pair_count: int | None = None,
+    max_live_calls: int | None = None,
     position_only: bool = False,
     workers: int = 5,
     previous_report: dict | None = None,
 ) -> dict:
     """Evaluate each variant and seed independently, sharing only the request cache."""
-    selected = [p for p in pairs if p["split"] == split][:limit]
+    population = [p for p in pairs if p["split"] == split]
+    if limit is not None and pair_count is not None:
+        raise ValueError("Use --pairs or --limit, not both")
+    selected = stratified_pairs(population, pair_count) if pair_count is not None else population[:limit]
     if not selected:
         raise ValueError(f"No pairs selected for split {split!r}")
     if not methods or set(methods) - set(METHODS):
@@ -192,7 +199,17 @@ def run_pairwise(
     missing = {p["rubric"] for p in selected} - rubrics.keys()
     if missing:
         raise ValueError(f"Missing pairwise rubrics: {', '.join(sorted(missing))}")
-    variants = position_variants(selected) if position_only else build_variants(selected)
+    subset = {}
+    if pair_count is not None:
+        subset = {"subset": {"seed": SUBSET_SEED, "population": len(population),
+                             "synthetic": sum(p["source"] == "synthetic" for p in selected),
+                             "iclr": sum(p["source"] == "iclr" for p in selected)}}
+    if position_only:
+        variants = position_variants(selected)
+    elif pair_count is not None:
+        variants = [v for v in build_variants(population) if v["pair_id"] in selected_by_id]
+    else:
+        variants = build_variants(selected)
     reference_targets: dict[tuple[int, str], int] = {}
     if (previous_report and previous_report.get("dataset_version") == DATASET_VERSION
             and previous_report.get("split") == split and previous_report.get("model") == MODEL
@@ -289,7 +306,7 @@ def run_pairwise(
 
     records = []
     limited_methods: set[str] = set()
-    with call_budget(max_calls) as budget, usage_meter(scoped=True) as meter:
+    with call_budget(max_calls, max_successes=max_live_calls) as budget, usage_meter(scoped=True) as meter:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             for seed in seeds:
                 tasks = {pair: pool.submit(copy_context().run, work_pair, group, seed)
@@ -311,10 +328,12 @@ def run_pairwise(
                 if name not in reported_methods:
                     reported_methods.append(name)
     return {
+        **subset,
         "split": split, "seeds": list(seeds), "methods": reported_methods,
         "pair_count": len(selected), "variant_count": len(variants),
         "dataset_version": DATASET_VERSION,
         "position_only": position_only, "max_calls": max_calls,
+        **({"max_live_calls": max_live_calls} if max_live_calls is not None else {}),
         "model": MODEL, "jury_models": list(JURY_MODELS),
         "temperature": TEMPERATURE, "committee_protocol": PROTOCOL,
         "reference_budget": "v1" if replay_references else PROTOCOL,

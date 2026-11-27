@@ -527,6 +527,55 @@ def _bench_completion(*, messages, **_):
     return "The most relevant constraint points to A. [[A]]"
 
 
+def test_stratified_subset_retains_original_variants(monkeypatch):
+    synthetic = [p for p in pairset.synthetic_pairs() if p["split"] == "dev"]
+    pairs = [*synthetic, *(p | {"id": f"paper-{p['id']}", "source": "iclr"}
+                          for p in synthetic[:4])]
+    chosen = pairset.stratified_pairs(pairs, 6)
+    assert chosen == pairset.stratified_pairs(list(reversed(pairs)), 6)
+    assert sum(p["source"] == "synthetic" for p in chosen) == 4
+    ids = {p["id"] for p in chosen}
+    expected = {f"{v['pair_id']}:{v['kind']}:{v['order']}"
+                for v in pairset.build_variants(pairs) if v["pair_id"] in ids}
+    monkeypatch.setattr(llm, "_completion", _bench_completion)
+    result = pairwise.run_pairwise(pairs, {"proposal": RUBRIC}, split="dev", seeds=(0,),
+                                   methods=("committee",), pair_count=6)
+    assert {row["variant_id"] for row in result["decisions"]} == expected
+    assert "4 synthetic, 2 ICLR" in render_results([result])
+    with pytest.raises(ValueError, match=r"--pairs must be between 1 and 12"):
+        pairset.stratified_pairs(pairs, 13)
+
+
+def test_successful_call_cap_counts_only_responses_and_survives_resume(monkeypatch, tmp_path):
+    class RateLimitError(Exception):
+        status_code = 429
+
+    failed = False
+
+    def completion(**request):
+        nonlocal failed
+        if not failed:
+            failed = True
+            raise RateLimitError
+        return _bench_completion(**request)
+
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("CONDORIUM_CACHE", str(cache))
+    monkeypatch.setenv("CONDORIUM_PAIRWISE_CACHE_ROW_CEILING", "2")
+    monkeypatch.setattr(llm, "_completion", completion)
+    monkeypatch.setattr(llm.time, "sleep", lambda _: None)
+    output = tmp_path / "results"
+    args = ["bench", "pairwise", "--split", "dev", "--seeds", "0", "--limit", "1",
+            "--methods", "committee", "--position-only", "--results-dir", str(output)]
+    for calls, attempts in ((2, 3), (0, 0)):
+        invocation = CliRunner().invoke(app, args)
+        assert invocation.exit_code == 0, (invocation.output, invocation.exception)
+        report = json.loads((output / "dev.json").read_text())
+        assert (report["live_calls"], report["live_attempts"]) == (calls, attempts)
+        assert report["limited_methods"] == ["committee"]
+    assert sum(len(p.read_text().splitlines()) for p in cache.glob("*.jsonl")) == 2
+
+
 def test_two_pair_cli_run_replays_all_methods_offline(sandbox, monkeypatch):
     root = sandbox / "benchmarks"
     pairs = pairset.synthetic_pairs()[:2]

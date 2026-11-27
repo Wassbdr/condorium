@@ -225,14 +225,15 @@ class CallBudget:
     limit: int | None
     attempts: int = 0
     rate_limited: bool = False
+    successes_left: int | None = None
 
 
 _budget: ContextVar[CallBudget | None] = ContextVar("call_budget", default=None)
 
 
 @contextmanager
-def call_budget(limit: int | None):
-    budget = CallBudget(limit)
+def call_budget(limit: int | None, *, max_successes: int | None = None):
+    budget = CallBudget(limit, successes_left=max_successes)
     token = _budget.set(budget)
     try:
         yield budget
@@ -262,6 +263,8 @@ def _spend_call(model: str) -> None:
             raise CallBudgetExceeded("Live calls paused after repeated HTTP 429 responses")
         if budget and budget.limit is not None and budget.attempts >= budget.limit:
             raise CallBudgetExceeded(f"Live call limit of {budget.limit} reached")
+        if budget and budget.successes_left is not None and budget.successes_left <= 0:
+            raise CallBudgetExceeded("Successful live call budget reached")
         if limit and _calls_made >= int(limit):
             raise CallBudgetExceeded(f"CONDORIUM_MAX_CALLS={limit} reached")
         wait = max(_next_slot if rpm > 0 else 0.0,
@@ -277,6 +280,8 @@ def _spend_call(model: str) -> None:
         _calls_made += 1
         if budget:
             budget.attempts += 1
+            if budget.successes_left is not None:
+                budget.successes_left -= 1
         if ledger := os.environ.get("CONDORIUM_CALL_LOG"):
             with open(ledger, "a", encoding="utf-8") as fh:
                 fh.write(f"{time.time():.0f}\n")
@@ -319,11 +324,15 @@ def complete_text(
         )
 
     for attempt in range(attempts):
+        _spend_call(model)
         try:
-            _spend_call(model)
             _reported.usage = None
             reply = _completion(**request)
         except Exception as exc:
+            budget = _budget.get()
+            if budget and budget.successes_left is not None:
+                with _calls_lock:
+                    budget.successes_left += 1
             rate_limited = is_rate_limit(exc)
             if not rate_limited and not _is_transient(exc):
                 raise

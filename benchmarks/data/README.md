@@ -80,11 +80,16 @@ unique `name` and a one-line `description`. Use
 ## Run the benchmark
 
 After fetching the ICLR text, run `make bench-dev` for protocol changes or
-`make bench` for the held-out split. For example:
+`make bench` for the recorded 20-pair held-out subset. For example:
 
 ```sh
 panel bench pairwise --split dev --seeds 0,1,2 --methods judge,jury,chateval,committee
 ```
+
+`--pairs N` selects a fixed-seed (2) subset stratified by source, using the
+nearest synthetic/ICLR split to the full population. It retains both orders
+and every original tone and verbosity variant of the selected pairs.
+Omit the option to run the full split.
 
 The runner writes per-decision JSON to `benchmarks/results/<split>.json`
 and a report to `benchmarks/results.md`. To record a measured iteration,
@@ -94,6 +99,10 @@ the split and seeds match the previous iteration. The benchmark resumes through 
 responses in `benchmarks/cache/` or `CONDORIUM_CACHE`. Set
 `CONDORIUM_OFFLINE=1` to reject cache misses. For a live NIM run, set
 `NIM_API_KEY` or `NVIDIA_NIM_API_KEY`. Use `--max-calls` to cap live attempts.
+For a budget shared across resumed runs, set
+`CONDORIUM_PAIRWISE_CACHE_ROW_CEILING` to the initial number of nonempty cache
+rows plus the allowed new successful responses. Use the same append-only cache
+and ceiling on every run; do not share the cache with other running benchmarks.
 The pairwise CLI defaults to 30 requests per minute across all workers.
 Set `CONDORIUM_RPM` lower when sharing a key. Do not publish responses
 that quote unlicensed ICLR text.

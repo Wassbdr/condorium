@@ -11,6 +11,7 @@ from typing import Literal, NamedTuple, TypedDict
 import yaml
 
 DEFAULT_SEED = 42
+SUBSET_SEED = 2
 DATASET_VERSION = 2
 DEFAULT_RUBRIC = "proposal"
 PAPER_RUBRIC = "paper"
@@ -387,6 +388,20 @@ def tone_variants(pairs: Sequence[Pair], seed: int = DEFAULT_SEED) -> list[Varia
 
 def build_variants(pairs: Sequence[Pair], seed: int = DEFAULT_SEED) -> list[Variant]:
     return position_variants(pairs) + verbosity_variants(pairs, seed) + tone_variants(pairs, seed)
+
+
+def stratified_pairs(pairs: Sequence[Pair], count: int, seed: int = SUBSET_SEED) -> list[Pair]:
+    if not 1 <= count <= len(pairs):
+        raise ValueError(f"--pairs must be between 1 and {len(pairs)} for this split")
+    synthetic = [p for p in pairs if p["source"] == "synthetic"]
+    iclr = [p for p in pairs if p["source"] == "iclr"]
+    synthetic_count = (count * len(synthetic) + len(pairs) // 2) // len(pairs)
+    rng = random.Random(seed)
+    selected = [
+        *rng.sample(sorted(synthetic, key=lambda p: p["id"]), synthetic_count),
+        *rng.sample(sorted(iclr, key=lambda p: p["id"]), count - synthetic_count),
+    ]
+    return sorted(selected, key=lambda p: p["id"])
 
 
 def write_jsonl(path: Path, rows: Iterable[Mapping[str, object]]) -> None:

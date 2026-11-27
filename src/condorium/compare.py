@@ -265,13 +265,13 @@ def _escape_latex(text: str) -> str:
 
 
 def _flatten_review(data: dict) -> dict:
-    if data.keys() == {"scores"}:
+    if "scores" in data and data.keys() <= {"scores", "checks"}:
         fields = data["scores"]
         required = {"a", "b", "preferred", "confidence", "evidence"}
         if isinstance(fields, dict) and required <= fields.keys() <= required | {
             "checks", "requirements", "violations",
-        }:
-            return {"scores": {"a": fields["a"], "b": fields["b"]},
+        } and not ("checks" in data and "checks" in fields):
+            return {**data, "scores": {"a": fields["a"], "b": fields["b"]},
                     **{key: value for key, value in fields.items() if key not in ("a", "b")}}
     return data
 
@@ -313,6 +313,62 @@ def _recover_review(text: str, *, edits: int = 2) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def _recover_score_boundary(text: str) -> dict | None:
+    start = re.match(r'\{\s*"scores"\s*:\s*\{\s*', text)
+    if start is None:
+        return None
+    decoder = json.JSONDecoder()
+    pos = start.end()
+    sides = set()
+    for index in range(2):
+        field = re.match(r'"([ab])"\s*:\s*', text[pos:])
+        if field is None:
+            return None
+        sides.add(field[1])
+        try:
+            values, pos = decoder.raw_decode(text, pos + field.end())
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(values, list):
+            return None
+        if index == 0:
+            comma = re.match(r'\s*,\s*', text[pos:])
+            if comma is None:
+                return None
+            pos += comma.end()
+    if sides == {"a", "b"} and re.match(r'\s*,\s*"preferred"\s*:', text[pos:]):
+        return _recover_review(text[:pos] + "}" + text[pos:])
+    return None
+
+
+def _recover_checks_boundary(text: str) -> dict | None:
+    start = re.match(r'\{\s*"checks"\s*:\s*\[\s*', text)
+    if start is None:
+        return None
+    decoder = json.JSONDecoder()
+    checks = []
+    pos = start.end()
+    while True:
+        try:
+            entry, end = decoder.raw_decode(text, pos)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(entry, list):
+            return None
+        checks.append(entry)
+        tail = text[end:].lstrip()
+        lead = re.match(r'(?:[\]}]\s*)?,\s*(\{\s*)?(?="scores"\s*:)', tail)
+        if lead:
+            ballot = ("{" if lead[1] is None else lead[1]) + tail[lead.end():]
+            recovered = _recover_review(ballot) or _recover_score_boundary(ballot)
+            if recovered is not None and "checks" not in recovered:
+                return {"checks": checks, **recovered}
+            return None
+        if not tail.startswith(","):
+            return None
+        pos = end + len(text[end:]) - len(tail[1:].lstrip())
+
+
 def _review_json(raw: str) -> dict:
     try:
         data = parse_json(raw)
@@ -325,8 +381,14 @@ def _review_json(raw: str) -> dict:
     leading = text
     if leading.startswith("```"):
         leading = leading[3:].removeprefix("json").lstrip()
-    if (data := _recover_review(leading)) is not None:
-        return _flatten_review(data)
+    original = _recover_review(leading)
+    if original is not None and "preferred" in _flatten_review(original):
+        return _flatten_review(original)
+    for repair in (_recover_checks_boundary, _recover_score_boundary):
+        if (data := repair(leading)) is not None:
+            return _flatten_review(data)
+    if original is not None:
+        return _flatten_review(original)
 
     try:
         json.loads(text)

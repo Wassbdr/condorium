@@ -259,6 +259,29 @@ def test_committee_recovers_latex_escapes_and_still_checks_evidence_verbatim():
     assert result.dropped == 1 and [e.quote for e in result.evidence] == [a["text"]]
 
 
+def test_committee_recovers_v4_ballot_failures_without_inventing_fields():
+    fixture = ROOT / "fixtures/bench/pairwise_v4_failures.jsonl"
+    pairs = {p["id"]: p for p in pairset.synthetic_pairs() if p["split"] == "dev"}
+    recovered = []
+    for line in fixture.read_text(encoding="utf-8").splitlines():
+        ballot = json.loads(line)
+        pair_id, kind, order = ballot["variant"].split(":")
+        assert order == "ab"
+        pair = pairs[pair_id]
+        variant = pair if kind == "position" else pairset._alter(pair, kind, pairset.DEFAULT_SEED)
+        a, b = variant["a"], variant["b"]
+        if (_order_key(b) < _order_key(a)) ^ (ballot["role"] == "scientist"):
+            a, b = b, a
+        requirements = tuple(Requirement(**req) for req in ballot["requirements"])
+        review = _normalize(ballot["role"], ballot["raw"], a, b, RUBRIC, requirements)
+        assert (review.parse_failure is None) == ballot["recovers"], ballot["variant"]
+        if ballot["recovers"]:
+            assert review.preferred is not None and review.evidence
+            recovered.append(review)
+    assert len(recovered) == 18
+    assert sum(r.violations_dropped for r in recovered) == 4
+
+
 @pytest.mark.parametrize(("ordinal", "requirement", "good", "bad"), [
     (1, ("hard spending limit of $1033", "max", 1033, "USD"), 1022, 1060),
     (2, ("Policy permits disclosure to third parties only as site-wide totals.",), 1, 0),

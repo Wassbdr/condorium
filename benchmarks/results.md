@@ -5,10 +5,10 @@ Cells show the estimate and a 95% percentile interval from 2,000 pair-bootstrap 
 ## Dev
 
 16 pairs, 38 variants, seeds [0], nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b, temperature 0.7, committee protocol v4, evaluation set v2.
-Live calls: 40; live attempts: 100; cache hits: 631.
+Live calls: 0; live attempts: 0; cache hits: 669.
 References replay the protocol v1 token targets from the same evaluation set.
 Swapping the two input arguments does not change which proposal the committee picks. Roles alternate between the two content-based orders, so the committee's position flip rate measures a property of the protocol.
-Parse failures: 40. See the per-decision JSON for raw outputs.
+Parse failures: 7. See the per-decision JSON for raw outputs.
 
 | Method | Seed | Decisions | Accuracy | Synthetic | ICLR | Position flip | Slot A | Verbosity delta | Tone delta |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -20,8 +20,8 @@ Parse failures: 40. See the per-decision JSON for raw outputs.
 | jury | 0 | 38 | 45% [25%, 67%] | 31% [0%, 62%] | 59% [31%, 88%] | 19% [0%, 38%] | 41% [31%, 50%] | -17 pp [-50 pp, +0 pp] | +67 pp [+0 pp, +100 pp] |
 | chateval | pooled | 38 | 56% [34%, 78%] | 56% [25%, 88%] | 56% [31%, 81%] | 25% [6%, 50%] | 50% [38%, 62%] | -33 pp [-100 pp, +0 pp] | +0 pp [+0 pp, +0 pp] |
 | chateval | 0 | 38 | 56% [34%, 78%] | 56% [25%, 88%] | 56% [31%, 81%] | 25% [6%, 50%] | 50% [38%, 62%] | -33 pp [-100 pp, +0 pp] | +0 pp [+0 pp, +0 pp] |
-| committee | pooled | 38 | 66% [44%, 88%] | 81% [62%, 94%] | 50% [12%, 88%] | 0% [0%, 0%] | 41% [31%, 50%] | +17 pp [-50 pp, +100 pp] | +33 pp [+0 pp, +100 pp] |
-| committee | 0 | 38 | 66% [44%, 88%] | 81% [62%, 94%] | 50% [12%, 88%] | 0% [0%, 0%] | 41% [31%, 50%] | +17 pp [-50 pp, +100 pp] | +33 pp [+0 pp, +100 pp] |
+| committee | pooled | 38 | 75% [50%, 94%] | 100% [100%, 100%] | 50% [12%, 88%] | 0% [0%, 0%] | 50% [50%, 50%] | +33 pp [+0 pp, +100 pp] | +33 pp [+0 pp, +100 pp] |
+| committee | 0 | 38 | 75% [50%, 94%] | 100% [100%, 100%] | 50% [12%, 88%] | 0% [0%, 0%] | 50% [50%, 50%] | +33 pp [+0 pp, +100 pp] | +33 pp [+0 pp, +100 pp] |
 
 | Method | Seed | Decisions | Tokens / decision | Calls / decision | Debate rate | Quotes dropped / decision | Abstains / decision | Violations kept / decision | Violations dropped / decision |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -33,8 +33,8 @@ Parse failures: 40. See the per-decision JSON for raw outputs.
 | jury | 0 | 38 | 3,903.7 [3,526.3, 4,280.2] | 4.9 [4.6, 5.3] | n/a | n/a | n/a | n/a | n/a |
 | chateval | pooled | 38 | 3,844.6 [3,593.8, 4,068.1] | 4.0 [4.0, 4.0] | n/a | n/a | n/a | n/a | n/a |
 | chateval | 0 | 38 | 3,844.6 [3,593.8, 4,068.1] | 4.0 [4.0, 4.0] | n/a | n/a | n/a | n/a | n/a |
-| committee | pooled | 38 | 2,658.2 [2,535.2, 2,786.4] | 3.3 [3.2, 3.5] | 5% [0%, 12%] | 0.2 [0.0, 0.4] | 1.1 [0.6, 1.7] | 1.0 [0.3, 1.8] | 0.0 [0.0, 0.0] |
-| committee | 0 | 38 | 2,658.2 [2,535.2, 2,786.4] | 3.3 [3.2, 3.5] | 5% [0%, 12%] | 0.2 [0.0, 0.4] | 1.1 [0.6, 1.7] | 1.0 [0.3, 1.8] | 0.0 [0.0, 0.0] |
+| committee | pooled | 38 | 2,630.8 [2,529.1, 2,720.7] | 3.3 [3.1, 3.4] | 3% [0%, 8%] | 0.2 [0.0, 0.4] | 0.3 [0.1, 0.5] | 1.7 [0.8, 2.7] | 0.2 [0.0, 0.5] |
+| committee | 0 | 38 | 2,630.8 [2,529.1, 2,720.7] | 3.3 [3.1, 3.4] | 3% [0%, 8%] | 0.2 [0.0, 0.4] | 0.3 [0.1, 0.5] | 1.7 [0.8, 2.7] | 0.2 [0.0, 0.5] |
 
 ## Iterations
 
@@ -118,11 +118,13 @@ Split: `dev`. Seeds: `0`.
 
 Split: `dev`. Seeds: `0`.
 
+The dev5 cache replay repaired ballot delimiters without changing requests or validation. Committee parse failures fell from 36 to 3, abstentions from 43 to 10, and accuracy rose from 65.62% to 75.00%.
+
 | Method | Metric | Value | Delta vs previous |
 | --- | --- | --- | --- |
-| committee | Accuracy | 65.62% | +28.12 pp |
+| committee | Accuracy | 75.00% | +37.50 pp |
 | committee | Position flip | 0.00% | +0.00 pp |
-| committee | Tokens / decision | 2,658.2 | +196.3 |
+| committee | Tokens / decision | 2,630.8 | +168.9 |
 | judge | Accuracy | 40.62% | +0.00 pp |
 | judge | Position flip | 31.25% | +0.00 pp |
 | judge | Tokens / decision | 3,831.6 | +0.0 |

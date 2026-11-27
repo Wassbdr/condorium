@@ -174,6 +174,10 @@ def _render_iterations(iterations: Sequence[dict]) -> str:
             "",
             f"Split: `{iteration['split']}`. Seeds: `{seeds}`.",
             "",
+        ])
+        if note := iteration.get("note"):
+            lines.extend([note, ""])
+        lines.extend([
             "| " + " | ".join(columns) + " |",
             "| " + " | ".join("---" for _ in columns) + " |",
         ])

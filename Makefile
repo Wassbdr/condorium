@@ -31,7 +31,7 @@ showcase: ## Rebuild the showcase from recorded runs
 	CONDORIUM_OFFLINE=1 LIVE=0 bash showcase/make_showcase.sh
 
 bench: ## Run the pairwise benchmark on the test split
-	$(PANEL) bench pairwise --split test --seeds $(BENCH_SEEDS) --methods $(BENCH_METHODS) --pairs 20
+	$(PANEL) bench pairwise --split test --seeds $(BENCH_SEEDS) --methods $(BENCH_METHODS)
 
 bench-dev: ## Run the pairwise benchmark on the development split
 	$(PANEL) bench pairwise --split dev --seeds $(BENCH_SEEDS) --methods $(BENCH_METHODS)

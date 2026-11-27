@@ -80,7 +80,7 @@ unique `name` and a one-line `description`. Use
 ## Run the benchmark
 
 After fetching the ICLR text, run `make bench-dev` for protocol changes or
-`make bench` for the recorded 20-pair held-out subset. For example:
+`make bench` for the full held-out split. For example:
 
 ```sh
 panel bench pairwise --split dev --seeds 0,1,2 --methods judge,jury,chateval,committee

@@ -122,7 +122,7 @@ def run_comparison(a: str, b: str, rubric_text: str, brief: str = "") -> str:
 
 
 def build_app():
-    import gradio as gr
+    import gradio as gr  # type: ignore[import-not-found]
 
     traces = recorded_traces()
     with gr.Blocks(title="Condorium: idea committee") as app:

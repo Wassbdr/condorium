@@ -48,3 +48,28 @@
     judge: {accuracy: 0.40625, position_flip: 0.3125, tokens: 3831.5789473684213}
     jury: {accuracy: 0.453125, position_flip: 0.1875, tokens: 3903.7105263157896}
     chateval: {accuracy: 0.5625, position_flip: 0.25, tokens: 3844.6052631578946}
+- id: 5
+  change: "v4 frozen, held-out test, seeds 0-2"
+  note: >-
+    The committee protocol and parser were frozen on dev before held-out evaluation.
+    The full test includes 30 synthetic and 14 ICLR pairs in both orders, plus 12
+    verbosity and 10 tone variants. Committee was first overall (78.79%) and
+    ChatEval was the strongest overall reference (63.26%). Jury was higher on ICLR
+    alone (82% vs. 79%, with overlapping intervals). Zero committee position flips
+    are a protocol property, not evidence of zero tone or verbosity sensitivity.
+    The next design change to test on dev would be an evidence-required paper
+    rubric specialized for methodological flaws and unsupported conclusions.
+    Across the interrupted subset and the complete test, 4,531 new responses
+    were cached in 9,060 attempts, including 4,495 HTTP 429s. The final-pass
+    counters are shown in the test header; the complete result replayed with
+    zero live calls from the private cache. Only new synthetic responses are
+    published because ICLR responses can quote unlicensed text.
+  split: test
+  seeds: [0, 1, 2]
+  dataset_version: 2
+  metrics:
+    judge_1call: {accuracy: 0.48295454545454547, position_flip: 0.3787878787878788, tokens: 686.2787878787879}
+    judge: {accuracy: 0.49053030303030304, position_flip: 0.3712121212121212, tokens: 3062.7606060606063}
+    jury: {accuracy: 0.48484848484848486, position_flip: 0.42424242424242425, tokens: 3057.9666666666667}
+    chateval: {accuracy: 0.6325757575757576, position_flip: 0.42424242424242425, tokens: 3679.7848484848487}
+    committee: {accuracy: 0.7878787878787878, position_flip: 0.0, tokens: 2703.0757575757575}

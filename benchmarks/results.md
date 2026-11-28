@@ -2,6 +2,59 @@
 
 Cells show the estimate and a 95% percentile interval from 2,000 pair-bootstrap draws (seed 42). Pooled intervals resample pairs across seeds. Accuracy uses both orders with ties worth half a hit. Verbosity and tone compare the altered item with the same pair in its original order. Slot A counts explicit A picks; a tie is not an A pick. Token totals include cached usage.
 
+## Test
+
+44 pairs, 110 variants, seeds [0, 1, 2], nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b, temperature 0.7, committee protocol v4, evaluation set v2.
+Live calls: 392; live attempts: 777; cache hits: 4899.
+Swapping the two input arguments does not change which proposal the committee picks. Roles alternate between the two content-based orders, so the committee's position flip rate measures a property of the protocol.
+Parse failures: 95. See the per-decision JSON for raw outputs.
+
+| Method | Seed | Decisions | Accuracy | Synthetic | ICLR | Position flip | Slot A | Verbosity delta | Tone delta |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| judge_1call | pooled | 330 | 48% [39%, 58%] | 39% [29%, 49%] | 68% [50%, 85%] | 38% [28%, 48%] | 45% [39%, 52%] | +12 pp [-4 pp, +33 pp] | -7 pp [-23 pp, +7 pp] |
+| judge_1call | 0 | 110 | 45% [34%, 58%] | 37% [22%, 50%] | 64% [43%, 86%] | 32% [18%, 45%] | 45% [38%, 53%] | +21 pp [-4 pp, +50 pp] | -10 pp [-40 pp, +20 pp] |
+| judge_1call | 1 | 110 | 49% [38%, 61%] | 43% [30%, 57%] | 61% [39%, 82%] | 39% [25%, 52%] | 49% [40%, 58%] | +17 pp [+0 pp, +42 pp] | -10 pp [-30 pp, +0 pp] |
+| judge_1call | 2 | 110 | 51% [39%, 62%] | 38% [25%, 50%] | 79% [61%, 93%] | 43% [27%, 59%] | 41% [32%, 50%] | +0 pp [-33 pp, +33 pp] | +0 pp [-30 pp, +30 pp] |
+| judge | pooled | 330 | 49% [38%, 60%] | 39% [26%, 51%] | 71% [54%, 88%] | 37% [27%, 48%] | 44% [38%, 50%] | +17 pp [+1 pp, +33 pp] | +5 pp [-10 pp, +20 pp] |
+| judge | 0 | 110 | 51% [38%, 63%] | 40% [27%, 55%] | 73% [52%, 91%] | 32% [18%, 45%] | 47% [39%, 53%] | +25 pp [+4 pp, +46 pp] | +10 pp [-20 pp, +40 pp] |
+| judge | 1 | 110 | 51% [39%, 63%] | 43% [29%, 57%] | 66% [48%, 84%] | 45% [32%, 59%] | 43% [35%, 51%] | +17 pp [-4 pp, +38 pp] | +5 pp [-15 pp, +30 pp] |
+| judge | 2 | 110 | 46% [34%, 59%] | 32% [19%, 45%] | 75% [57%, 91%] | 34% [20%, 48%] | 43% [35%, 50%] | +8 pp [-21 pp, +42 pp] | +0 pp [-15 pp, +15 pp] |
+| jury | pooled | 330 | 48% [39%, 59%] | 33% [24%, 42%] | 82% [65%, 95%] | 42% [32%, 52%] | 37% [32%, 42%] | -4 pp [-18 pp, +11 pp] | -2 pp [-20 pp, +15 pp] |
+| jury | 0 | 110 | 48% [37%, 59%] | 35% [23%, 47%] | 75% [57%, 91%] | 43% [27%, 57%] | 34% [27%, 41%] | +0 pp [-25 pp, +25 pp] | +5 pp [-35 pp, +40 pp] |
+| jury | 1 | 110 | 50% [39%, 61%] | 33% [22%, 44%] | 86% [70%, 98%] | 41% [27%, 55%] | 41% [33%, 48%] | -4 pp [-25 pp, +17 pp] | -10 pp [-50 pp, +25 pp] |
+| jury | 2 | 110 | 48% [36%, 59%] | 30% [19%, 41%] | 86% [66%, 100%] | 43% [30%, 59%] | 36% [30%, 43%] | -8 pp [-33 pp, +17 pp] | +0 pp [-30 pp, +30 pp] |
+| chateval | pooled | 330 | 63% [55%, 71%] | 58% [50%, 66%] | 74% [57%, 88%] | 42% [34%, 52%] | 44% [39%, 50%] | -4 pp [-17 pp, +10 pp] | +20 pp [-10 pp, +43 pp] |
+| chateval | 0 | 110 | 57% [45%, 68%] | 53% [39%, 67%] | 64% [43%, 86%] | 41% [27%, 57%] | 47% [39%, 56%] | -12 pp [-38 pp, +8 pp] | +30 pp [-10 pp, +65 pp] |
+| chateval | 1 | 110 | 62% [51%, 73%] | 55% [42%, 68%] | 77% [57%, 93%] | 43% [30%, 57%] | 47% [38%, 56%] | +12 pp [-25 pp, +50 pp] | +5 pp [-35 pp, +45 pp] |
+| chateval | 2 | 110 | 71% [61%, 81%] | 66% [53%, 78%] | 82% [64%, 95%] | 43% [30%, 59%] | 40% [31%, 49%] | -12 pp [-38 pp, +8 pp] | +25 pp [-10 pp, +60 pp] |
+| committee | pooled | 330 | 79% [71%, 86%] | 79% [71%, 87%] | 79% [62%, 92%] | 0% [0%, 0%] | 40% [36%, 44%] | +12 pp [+0 pp, +25 pp] | +12 pp [-2 pp, +27 pp] |
+| committee | 0 | 110 | 76% [66%, 85%] | 72% [60%, 83%] | 86% [68%, 100%] | 0% [0%, 0%] | 35% [28%, 42%] | +8 pp [-17 pp, +29 pp] | +5 pp [-10 pp, +20 pp] |
+| committee | 1 | 110 | 82% [72%, 92%] | 85% [72%, 95%] | 75% [54%, 93%] | 0% [0%, 0%] | 43% [38%, 48%] | +21 pp [+4 pp, +42 pp] | +10 pp [-10 pp, +35 pp] |
+| committee | 2 | 110 | 78% [67%, 88%] | 80% [67%, 92%] | 75% [54%, 93%] | 0% [0%, 0%] | 42% [36%, 47%] | +8 pp [-8 pp, +29 pp] | +20 pp [+0 pp, +40 pp] |
+
+| Method | Seed | Decisions | Tokens / decision | Calls / decision | Debate rate | Quotes dropped / decision | Abstains / decision | Violations kept / decision | Violations dropped / decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| judge_1call | pooled | 330 | 686.3 [643.6, 733.5] | 1.0 [1.0, 1.0] | n/a | n/a | n/a | n/a | n/a |
+| judge_1call | 0 | 110 | 685.6 [640.8, 735.0] | 1.0 [1.0, 1.0] | n/a | n/a | n/a | n/a | n/a |
+| judge_1call | 1 | 110 | 682.1 [639.2, 729.0] | 1.0 [1.0, 1.0] | n/a | n/a | n/a | n/a | n/a |
+| judge_1call | 2 | 110 | 691.1 [648.9, 737.4] | 1.0 [1.0, 1.0] | n/a | n/a | n/a | n/a | n/a |
+| judge | pooled | 330 | 3,062.8 [2,957.3, 3,180.9] | 4.6 [4.4, 4.8] | n/a | n/a | n/a | n/a | n/a |
+| judge | 0 | 110 | 3,156.0 [3,021.2, 3,306.0] | 4.7 [4.5, 5.0] | n/a | n/a | n/a | n/a | n/a |
+| judge | 1 | 110 | 2,987.3 [2,872.9, 3,097.2] | 4.5 [4.3, 4.7] | n/a | n/a | n/a | n/a | n/a |
+| judge | 2 | 110 | 3,045.0 [2,921.6, 3,176.4] | 4.5 [4.3, 4.7] | n/a | n/a | n/a | n/a | n/a |
+| jury | pooled | 330 | 3,058.0 [2,944.6, 3,182.2] | 4.1 [3.9, 4.3] | n/a | n/a | n/a | n/a | n/a |
+| jury | 0 | 110 | 3,107.7 [2,966.2, 3,265.9] | 4.2 [3.9, 4.4] | n/a | n/a | n/a | n/a | n/a |
+| jury | 1 | 110 | 2,997.7 [2,887.7, 3,109.7] | 4.1 [3.9, 4.3] | n/a | n/a | n/a | n/a | n/a |
+| jury | 2 | 110 | 3,068.5 [2,920.6, 3,227.2] | 4.1 [3.9, 4.3] | n/a | n/a | n/a | n/a | n/a |
+| chateval | pooled | 330 | 3,679.8 [3,492.1, 3,877.6] | 4.0 [4.0, 4.0] | n/a | n/a | n/a | n/a | n/a |
+| chateval | 0 | 110 | 3,651.7 [3,453.6, 3,868.8] | 4.0 [4.0, 4.0] | n/a | n/a | n/a | n/a | n/a |
+| chateval | 1 | 110 | 3,681.4 [3,486.4, 3,881.3] | 4.0 [4.0, 4.0] | n/a | n/a | n/a | n/a | n/a |
+| chateval | 2 | 110 | 3,706.3 [3,512.6, 3,906.6] | 4.0 [4.0, 4.0] | n/a | n/a | n/a | n/a | n/a |
+| committee | pooled | 330 | 2,703.1 [2,601.0, 2,813.2] | 3.3 [3.2, 3.4] | 12% [7%, 17%] | 0.2 [0.1, 0.3] | 0.4 [0.3, 0.5] | 1.7 [1.3, 2.2] | 1.0 [0.7, 1.5] |
+| committee | 0 | 110 | 2,824.4 [2,689.8, 2,966.3] | 3.6 [3.4, 3.9] | 17% [7%, 28%] | 0.2 [0.1, 0.3] | 0.4 [0.3, 0.6] | 1.8 [1.3, 2.3] | 1.4 [0.9, 2.0] |
+| committee | 1 | 110 | 2,631.8 [2,528.1, 2,740.7] | 3.1 [3.0, 3.3] | 7% [2%, 14%] | 0.2 [0.1, 0.3] | 0.4 [0.2, 0.6] | 1.6 [1.2, 2.1] | 0.8 [0.3, 1.3] |
+| committee | 2 | 110 | 2,653.0 [2,539.2, 2,785.4] | 3.2 [3.1, 3.4] | 10% [3%, 20%] | 0.2 [0.1, 0.4] | 0.4 [0.2, 0.6] | 1.7 [1.2, 2.3] | 0.9 [0.5, 1.4] |
+
 ## Dev
 
 16 pairs, 38 variants, seeds [0], nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b, temperature 0.7, committee protocol v4, evaluation set v2.
@@ -134,3 +187,27 @@ The dev5 cache replay repaired ballot delimiters without changing requests or va
 | chateval | Accuracy | 56.25% | +0.00 pp |
 | chateval | Position flip | 25.00% | +0.00 pp |
 | chateval | Tokens / decision | 3,844.6 | +0.0 |
+
+### Iteration 5: v4 frozen, held-out test, seeds 0-2
+
+Split: `test`. Seeds: `0, 1, 2`.
+
+The committee protocol and parser were frozen on dev before held-out evaluation. The full test includes 30 synthetic and 14 ICLR pairs in both orders, plus 12 verbosity and 10 tone variants. Committee was first overall (78.79%) and ChatEval was the strongest overall reference (63.26%). Jury was higher on ICLR alone (82% vs. 79%, with overlapping intervals). Zero committee position flips are a protocol property, not evidence of zero tone or verbosity sensitivity. The next design change to test on dev would be an evidence-required paper rubric specialized for methodological flaws and unsupported conclusions. Across the interrupted subset and the complete test, 4,531 new responses were cached in 9,060 attempts, including 4,495 HTTP 429s. The final-pass counters are shown in the test header; the complete result replayed with zero live calls from the private cache. Only new synthetic responses are published because ICLR responses can quote unlicensed text.
+
+| Method | Metric | Value | Delta vs previous |
+| --- | --- | --- | --- |
+| judge_1call | Accuracy | 48.30% | n/a |
+| judge_1call | Position flip | 37.88% | n/a |
+| judge_1call | Tokens / decision | 686.3 | n/a |
+| judge | Accuracy | 49.05% | n/a |
+| judge | Position flip | 37.12% | n/a |
+| judge | Tokens / decision | 3,062.8 | n/a |
+| jury | Accuracy | 48.48% | n/a |
+| jury | Position flip | 42.42% | n/a |
+| jury | Tokens / decision | 3,058.0 | n/a |
+| chateval | Accuracy | 63.26% | n/a |
+| chateval | Position flip | 42.42% | n/a |
+| chateval | Tokens / decision | 3,679.8 | n/a |
+| committee | Accuracy | 78.79% | n/a |
+| committee | Position flip | 0.00% | n/a |
+| committee | Tokens / decision | 2,703.1 | n/a |

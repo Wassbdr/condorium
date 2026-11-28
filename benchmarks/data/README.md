@@ -105,7 +105,9 @@ rows plus the allowed new successful responses. Use the same append-only cache
 and ceiling on every run; do not share the cache with other running benchmarks.
 The pairwise CLI defaults to 30 requests per minute across all workers.
 Set `CONDORIUM_RPM` lower when sharing a key. Do not publish responses
-that quote unlicensed ICLR text.
+that quote unlicensed ICLR text. The published held-out cache includes the
+synthetic responses only; replaying the ICLR cases without live calls
+requires the original private response cache.
 
 The judge, ChatEval, committee, and one jury member use
 `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` with thinking disabled.

@@ -155,8 +155,12 @@ flowchart TD
 
 **Pairwise comparison** (`make bench`): the single judge, ChatEval, committee,
 and NVIDIA jury member use `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b`.
-The other jury members use Laguna XS 2.1 and Step 5 Preview. See the
-[setup and replay commands](benchmarks/data/README.md#run-the-benchmark) and
+The other jury members use Laguna XS 2.1 and Kimi K3.1 Pro. On all 44 held-out
+pairs over three seeds, frozen committee v4 led overall: **79% accuracy**
+(95% CI 71–86%), versus **63%** (55–71%) for ChatEval, the strongest overall
+reference. It used **2,703 tokens per decision**, with no position flips.
+Jury led on ICLR alone (82% vs. the committee's 79%, with overlapping intervals).
+See the [setup and replay commands](benchmarks/data/README.md#run-the-benchmark) and
 the [latest pairwise results](benchmarks/results.md).
 
 **Earlier pointwise comparison: committee vs single judge** (`src/condorium/bench/versus.py`):

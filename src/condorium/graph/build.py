@@ -46,7 +46,7 @@ def collect_node(state: PanelState) -> dict:
 
 
 def prefilter_node(state: PanelState) -> dict:
-    """One light call per idea (in parallel), 3 criteria. Scoring only — the
+    """One light call per idea (in parallel), 3 criteria. Scoring only: the
     threshold interrupt lives in prefilter_gate, so resuming an interrupted
     tournament never re-pays these calls."""
     ideas = state.get("selected") or []
@@ -143,7 +143,7 @@ def make_evaluate_node(lang: str | None = None):
 
 
 def clerk_node(state: PanelState) -> dict:
-    """Ranks from the synthesis JSONs ONLY — never raw ideas, never the
+    """Ranks from the synthesis JSONs ONLY: never raw ideas, never the
     detailed evaluations."""
     prompt = load_prompt("system/clerk.md", state.get("lang"))
     syntheses = [
@@ -165,7 +165,7 @@ def finalize_node(state: PanelState) -> dict:
         "selected": [i.get("id") for i in state.get("selected", [])],
         "eliminated": state.get("eliminated", []),
         "evaluations": [e.get("eval_id") for e in state.get("evaluations", [])],
-        # provenance is revealed here, in the final ranking — not before
+        # provenance is revealed here, in the final ranking: not before
         "provenances": {e.get("eval_id"): e.get("idea", {}).get("provenance")
                         for e in state.get("evaluations", [])},
         "ranking": state.get("ranking", {}),
@@ -238,6 +238,6 @@ def compile_main_graph(lang: str | None = None, checkpointer=None):
 
 
 def mermaid_diagram() -> str:
-    """`panel graph` — export the compiled graph as Mermaid for the README."""
+    """`panel graph`: export the compiled graph as Mermaid for the README."""
     app = compile_main_graph()
     return app.get_graph().draw_mermaid()

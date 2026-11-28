@@ -24,27 +24,27 @@
     "uv venv -p 3.11 && uv pip install -e '.[dev]'",
     "panel demo",
     "pytest -q",
-    "NVIDIA_NIM_API_KEY=... CONDORIUM_MODEL=nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b CONDORIUM_RPM=24 panel bench --versus --n 3 --tone 1 --seeds 0,1,2 --resume",
+    "NIM_API_KEY=... make bench",
     "bash showcase/make_showcase.sh"
   ],
   "results": [
     {
-      "label": "Winner picked, committee vs single judge at the same token budget",
-      "value": "67% vs 100% (1-call judge 100%)",
-      "command": "CONDORIUM_RPM=24 panel bench --versus --n 3 --tone 1 --seeds 0,1,2 --resume",
-      "setup": "3 synthetic winner/non-winner pairs (fixtures/bench), seeds [0], nvidia/nemotron-3.5-lightning-30b-a3b via NVIDIA NIM, 8-CPU VM, no GPU"
+      "label": "Held-out accuracy, committee v4 vs ChatEval (95% CI)",
+      "value": "79% [71%, 86%] vs 63% [55%, 71%]",
+      "command": "make bench",
+      "setup": "44 held-out pairs (30 synthetic, 14 ICLR), seeds 0, 1, 2, `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` via NIM (jury also uses Laguna XS 2.1 and Kimi K3.1 Pro), 8-CPU client VM, no local GPU"
     },
     {
-      "label": "Verdict flips when the same idea is pitched enthusiastically",
-      "value": "committee 0%, judge 0% (1 case(s))",
-      "command": "CONDORIUM_RPM=24 panel bench --versus --n 3 --tone 1 --seeds 0,1,2 --resume",
-      "setup": "3 synthetic winner/non-winner pairs (fixtures/bench), seeds [0], nvidia/nemotron-3.5-lightning-30b-a3b via NVIDIA NIM, 8-CPU VM, no GPU"
+      "label": "Committee verdict changes under verbosity and tone (95% CI)",
+      "value": "33% [19%, 50%] and 30% [17%, 43%]",
+      "command": "make bench",
+      "setup": "44 held-out pairs (30 synthetic, 14 ICLR), seeds 0, 1, 2, `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` via NIM (jury also uses Laguna XS 2.1 and Kimi K3.1 Pro), 8-CPU client VM, no local GPU"
     },
     {
-      "label": "Tokens per idea, committee",
-      "value": "95,847 tokens, 19.0 calls",
-      "command": "CONDORIUM_RPM=24 panel bench --versus --n 3 --tone 1 --seeds 0,1,2 --resume",
-      "setup": "3 synthetic winner/non-winner pairs (fixtures/bench), seeds [0], nvidia/nemotron-3.5-lightning-30b-a3b via NVIDIA NIM, 8-CPU VM, no GPU"
+      "label": "Tokens and calls per decision, committee (95% CI)",
+      "value": "2,703.1 [2,601.0, 2,813.2] tokens, 3.3 [3.2, 3.4] calls",
+      "command": "make bench",
+      "setup": "44 held-out pairs (30 synthetic, 14 ICLR), seeds 0, 1, 2, `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` via NIM (jury also uses Laguna XS 2.1 and Kimi K3.1 Pro), 8-CPU client VM, no local GPU"
     },
     {
       "label": "Offline test suite (LLM fully mocked)",
@@ -55,10 +55,10 @@
   ],
   "limits": [
     "The anti-leak cleaner is lexical: a paraphrased victory clue survives (kept as a strict xfail test).",
-    "Benchmark pairs are synthetic and few: 3 pairs over 1 seed(s) completed (NIM free-tier rate limits, budget < 2,000 calls); a one-pair difference is within noise.",
-    "With this model the debate fired on every idea; the gap >= 3 trigger may be too loose.",
+    "ICLR responses are not redistributed. Jury leads on the ICLR point estimate.",
+    "HTTP 429 throttling required resuming the held-out benchmark from cache.",
     "The demo GIF is a replay of a recorded run, not a live computation.",
-    "One open model (via NIM) was measured; other providers are untested here."
+    "The next dev experiment is a paper rubric requiring quoted evidence of method flaws."
   ],
   "role": "Sole developer.",
   "repo": "https://github.com/Wassbdr/condorium"

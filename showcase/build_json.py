@@ -6,7 +6,15 @@ import json
 import sys
 from pathlib import Path
 
-from condorium.bench.versus import readme_table
+import yaml
+
+from condorium.bench.pairwise_metrics import (
+    ALTERATION_NOTE,
+    _cell,
+    metrics,
+    pooled_table,
+    render_results,
+)
 from condorium.display import believer_cap
 
 root = Path(__file__).resolve().parents[1]
@@ -16,20 +24,21 @@ try:
 except FileNotFoundError:
     previous = {}
 
-results = json.loads((root / "showcase/results/versus_results.json").read_text())
+results = json.loads((root / "benchmarks/results/test.json").read_text())
 trace = sys.argv[1] if len(sys.argv) > 1 else "fixtures/demo/01-transit-copilot.json"
-s = results["summary"]
-sysm = s["systems"]
-model = results["model"].split("/", 1)[-1]
-setup = (f"{sum(s['n_pairs_per_seed'])} synthetic winner/non-winner pairs "
-         f"(fixtures/bench), seeds {s['seeds']}, {model} via NVIDIA NIM, "
-         "8-CPU VM, no GPU")
-bench_cmd = ("CONDORIUM_RPM=24 panel bench --versus --n {n} --tone {t} --seeds 0,1,2 --resume"
-             .format(n=results["n_pairs"], t=results["n_tone"]))
+setup = (f"{results['pair_count']} held-out pairs (30 synthetic, 14 ICLR), "
+         f"seeds {', '.join(map(str, results['seeds']))}, "
+         f"`{results['model']}` via NIM (jury also uses Laguna XS 2.1 and "
+         "Kimi K3.1 Pro), 8-CPU client VM, no local GPU")
+bench_cmd = "make bench"
+sysm = {
+    method: metrics([r for r in results["decisions"] if r["method"] == method])
+    for method in ("committee", "chateval")
+}
 
 
-def pct(x):
-    return "n/a" if x is None else f"{100 * x:.0f}%"
+def cell(method: str, field: str) -> str:
+    return _cell(sysm[method][field], field)
 
 
 showcase = {
@@ -58,23 +67,19 @@ showcase = {
         "uv venv -p 3.11 && uv pip install -e '.[dev]'",
         "panel demo",
         "pytest -q",
-        "NVIDIA_NIM_API_KEY=... CONDORIUM_MODEL=nvidia_nim/" + model + " " + bench_cmd,
+        "NIM_API_KEY=... " + bench_cmd,
         "bash showcase/make_showcase.sh",
     ],
     "results": [
-        {"label": "Winner picked, committee vs single judge at the same token budget",
-         "value": f"{pct(sysm['committee']['accuracy_mean'])} vs "
-                  f"{pct(sysm['judge_matched']['accuracy_mean'])} "
-                  f"(1-call judge {pct(sysm['judge_1call']['accuracy_mean'])})",
+        {"label": "Held-out accuracy, committee v4 vs ChatEval (95% CI)",
+         "value": f"{cell('committee', 'accuracy')} vs {cell('chateval', 'accuracy')}",
          "command": bench_cmd, "setup": setup},
-        {"label": "Verdict flips when the same idea is pitched enthusiastically",
-         "value": f"committee {pct(sysm['committee']['tone_flip_rate'])}, judge "
-                  f"{pct(sysm['judge_matched']['tone_flip_rate'])} "
-                  f"({s['n_tone_cases']} case(s))",
+        {"label": "Committee verdict changes under verbosity and tone (95% CI)",
+         "value": f"{cell('committee', 'verbosity_change')} and "
+                  f"{cell('committee', 'tone_change')}",
          "command": bench_cmd, "setup": setup},
-        {"label": "Tokens per idea, committee",
-         "value": f"{sysm['committee']['tokens_per_idea']:,.0f} tokens, "
-                  f"{sysm['committee']['calls_per_idea']} calls",
+        {"label": "Tokens and calls per decision, committee (95% CI)",
+         "value": f"{cell('committee', 'tokens')} tokens, {cell('committee', 'calls')} calls",
          "command": bench_cmd, "setup": setup},
         {"label": "Offline test suite (LLM fully mocked)", "value": "pytest green, keyless",
          "command": "pytest -q", "setup": "Python 3.11, no network, no key"},
@@ -82,12 +87,10 @@ showcase = {
     "limits": [
         "The anti-leak cleaner is lexical: a paraphrased victory clue survives "
         "(kept as a strict xfail test).",
-        f"Benchmark pairs are synthetic and few: {sum(s['n_pairs_per_seed'])} pairs over "
-        f"{s['n_seeds']} seed(s) completed (NIM free-tier rate limits, budget < 2,000 calls); "
-        "a one-pair difference is within noise.",
-        "With this model the debate fired on every idea; the gap >= 3 trigger may be too loose.",
+        "ICLR responses are not redistributed. Jury leads on the ICLR point estimate.",
+        "HTTP 429 throttling required resuming the held-out benchmark from cache.",
         "The demo GIF is a replay of a recorded run, not a live computation.",
-        "One open model (via NIM) was measured; other providers are untested here.",
+        "The next dev experiment is a paper rubric requiring quoted evidence of method flaws.",
     ],
     "role": previous.get("role", "Sole developer."),
     "repo": "https://github.com/Wassbdr/condorium",
@@ -97,25 +100,13 @@ showcase_path.write_text(json.dumps(showcase, indent=2, ensure_ascii=False) + "\
 print("wrote showcase/showcase.json")
 
 
-def versus_block() -> str:
-    c, j, j1 = (sysm[k] for k in ("committee", "judge_matched", "judge_1call"))
-    ratio = c["tokens_per_idea"] / j1["tokens_per_idea"] if j1["tokens_per_idea"] else 0
+def pairwise_block() -> str:
     return "\n".join([
-        f"**Winner picked: committee {pct(c['accuracy_mean'])}, single judge at the same "
-        f"token budget {pct(j['accuracy_mean'])}, single judge in one call "
-        f"{pct(j1['accuracy_mean'])}.** The committee costs {ratio:.0f}x the tokens of one "
-        "judge call.",
+        pooled_table(results),
         "",
-        readme_table(results),
+        f"Setup: {setup}. Brackets show 95% pair-bootstrap intervals.",
         "",
-        f"Setup: {setup}. Tone cases (same idea rewritten enthusiastically): "
-        f"{s['n_tone_cases']}. Agreement committee vs same-budget judge: "
-        f"{pct(s['pick_agreement_committee_vs_judge_matched'])} of pair picks, "
-        f"{pct(s['verdict_agreement_committee_vs_judge_matched'])} of verdicts. "
-        f"{s['llm_calls_total']:,} LLM calls in the measured systems. Believer cap fired "
-        f"{s['believer_cap_fired']} times, debates {s['debates_triggered']}. "
-        "Raw data: [`showcase/results/versus_results.json`](showcase/results/versus_results.json), "
-        "regenerate with `LIVE=1 bash showcase/make_showcase.sh`.",
+        ALTERATION_NOTE,
     ])
 
 
@@ -131,7 +122,7 @@ def verdict_block() -> str:
     dis = syn.get("disagreements") or []
     lines = [
         f"From the recorded run [`{Path(trace).name}`]({trace}) (`panel demo {trace}`): "
-        f"*{rec['idea']['title']}* — {rec['idea']['text'][:160].rstrip()}…",
+        f"*{rec['idea']['title']}*: {rec['idea']['text'][:160].rstrip()}…",
         "",
         f"1. **Round 1, blind**: {scores(r1)}.",
         f"2. **Cap**: the believer may not exceed median(others' blind scores) + 3 = "
@@ -140,11 +131,12 @@ def verdict_block() -> str:
            " (blind: " + str(b1.get("score")) + "), within the cap."),
         f"3. **Round 2, after reading everyone**: {', '.join(moved) or 'no score moved'}; "
         "every change comes with a stated reason.",
-        f"4. **Verdict {syn.get('verdict')}**: {syn.get('consensus', '')}",
+        f"4. **Verdict {syn.get('verdict')}**: "
+        f"{syn.get('consensus', '').replace(' — ', ': ')}",
     ]
     if dis:
         d = dis[0]
-        lines.append(f"5. **No average**: the synthesis reports the disagreement instead — "
+        lines.append(f"5. **No average**: the synthesis reports the disagreement: "
                      f"*{d.get('topic', '')}* ({d.get('positions', '')}), because "
                      f"{d.get('why_it_matters', '')}.")
     if syn.get("action"):
@@ -158,6 +150,11 @@ def fill(text: str, name: str, body: str) -> str:
 
 
 readme = root / "README.md"
-readme.write_text(fill(fill(readme.read_text(), "versus", versus_block()),
+readme.write_text(fill(fill(readme.read_text(), "pairwise", pairwise_block()),
                        "verdict", verdict_block()))
 print("filled README result blocks")
+
+benchmarks = root / "benchmarks"
+dev = json.loads((benchmarks / "results/dev.json").read_text())
+iterations = yaml.safe_load((benchmarks / "iterations.yaml").read_text())
+(benchmarks / "results.md").write_text(render_results([results, dev], iterations))

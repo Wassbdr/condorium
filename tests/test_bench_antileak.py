@@ -7,7 +7,7 @@ from condorium.bench.pairs import build_pairs
 
 
 def test_strips_victory_clues():
-    dirty = ("🏆 Winner of the Grand Prize ($10,000)! Our app maps food deserts "
+    dirty = ("\N{TROPHY} Winner of the Grand Prize ($10,000)! Our app maps food deserts "
              "using open data.\nSelected by the judges as best overall hack.")
     clean = strip_victory_clues(dirty)
     assert not has_leak(clean)

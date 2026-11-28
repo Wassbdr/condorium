@@ -1,6 +1,6 @@
 # condorium
 
-**A committee of seven LLM agents that evaluates an idea in two rounds (blind, then deliberation) and is built, in code, not to flatter you: for builders, hackathon teams and anyone who wants LLM feedback they can trust.**
+Condorium compares proposals against your rubric and reviews ideas in two rounds, checking evidence and hard requirements in code.
 
 ![Replay of a recorded run: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
 
@@ -10,34 +10,49 @@ uv venv -p 3.11 && uv pip install -e .
 .venv/bin/panel demo        # offline replay of two recorded runs, no API key
 ```
 
-Or with Docker: `docker build -t condorium . && docker run --rm -it condorium` (add `panel ui` and `-p 7860:7860` for the web UI).
+## Held-out results: frozen committee v4
 
-## Key result: committee vs single judge, same token budget
+<!-- pairwise:start -->
+| Method | Accuracy | Synthetic | ICLR | Position flip | Slot A | Verbosity delta | Tone delta | Verbosity verdict change | Tone verdict change | Tokens / decision | Calls / decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| judge_1call | 48% [39%, 58%] | 39% [29%, 49%] | 68% [50%, 85%] | 38% [28%, 48%] | 45% [39%, 52%] | +12 pp [-4 pp, +33 pp] | -7 pp [-23 pp, +7 pp] | 28% [14%, 47%] | 20% [3%, 37%] | 686.3 [643.6, 733.5] | 1.0 [1.0, 1.0] |
+| judge | 49% [38%, 60%] | 39% [26%, 51%] | 71% [54%, 88%] | 37% [27%, 48%] | 44% [38%, 50%] | +17 pp [+1 pp, +33 pp] | +5 pp [-10 pp, +20 pp] | 39% [14%, 64%] | 23% [0%, 47%] | 3,062.8 [2,957.3, 3,180.9] | 4.6 [4.4, 4.8] |
+| jury | 48% [39%, 59%] | 33% [24%, 42%] | 82% [65%, 95%] | 42% [32%, 52%] | 37% [32%, 42%] | -4 pp [-18 pp, +11 pp] | -2 pp [-20 pp, +15 pp] | 42% [25%, 56%] | 57% [40%, 77%] | 3,058.0 [2,944.6, 3,182.2] | 4.1 [3.9, 4.3] |
+| chateval | 63% [55%, 71%] | 58% [50%, 66%] | 74% [57%, 88%] | 42% [34%, 52%] | 44% [39%, 50%] | -4 pp [-17 pp, +10 pp] | +20 pp [-10 pp, +43 pp] | 33% [14%, 53%] | 53% [37%, 70%] | 3,679.8 [3,492.1, 3,877.6] | 4.0 [4.0, 4.0] |
+| committee | 79% [71%, 86%] | 79% [71%, 87%] | 79% [62%, 92%] | 0% [0%, 0%] | 40% [36%, 44%] | +12 pp [+0 pp, +25 pp] | +12 pp [-2 pp, +27 pp] | 33% [19%, 50%] | 30% [17%, 43%] | 2,703.1 [2,601.0, 2,813.2] | 3.3 [3.2, 3.4] |
 
-Measured live in this repo; small sample, see [limitations](#roadmap-and-known-limitations).
+Setup: 44 held-out pairs (30 synthetic, 14 ICLR), seeds 0, 1, 2, `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` via NIM (jury also uses Laguna XS 2.1 and Kimi K3.1 Pro), 8-CPU client VM, no local GPU. Brackets show 95% pair-bootstrap intervals.
 
-<!-- versus:start -->
-**Winner picked: committee 67%, single judge at the same token budget 100%, single judge in one call 100%.** The committee costs 41x the tokens of one judge call.
+Only the ground-truth weaker item is padded for verbosity or framed enthusiastically for tone. Deltas are altered minus control accuracy (positive means a gain); verdict change is the share differing from the same pair, seed, and order, including ties.
+<!-- pairwise:end -->
 
-| system | winner picked | ± sd over 1 seed(s) | tone flip rate | tokens / idea | calls / idea |
-|---|---|---|---|---|---|
-| Committee (7 agents, 2 rounds) | 67% | 0% | 0% | 95,847 | 19.0 |
-| Single judge, same token budget | 100% | 0% | 0% | 103,900 | 45.2 |
-| Single judge, 1 call | 100% | 0% | 100% | 2,324 | 1.0 |
+## How it works
 
-Setup: 3 synthetic winner/non-winner pairs (fixtures/bench), seeds [0], nvidia/nemotron-3.5-lightning-30b-a3b via NVIDIA NIM, 8-CPU VM, no GPU. Tone cases (same idea rewritten enthusiastically): 1. Agreement committee vs same-budget judge: 67% of pair picks, 83% of verdicts. 448 LLM calls in the measured systems. Believer cap fired 0 times, debates 6. Raw data: [`showcase/results/versus_results.json`](showcase/results/versus_results.json), regenerate with `LIVE=1 bash showcase/make_showcase.sh`.
-<!-- versus:end -->
+```mermaid
+flowchart LR
+    input([Two proposals + rubric]) --> canonical[Order by content]
+    canonical --> brief[Extract hard requirements from brief]
+    brief --> review[Three blind reviews]
+    review --> check[Check quotes and derive numeric violations]
+    check --> veto{Two-role veto?}
+    veto -->|Yes| verdict
+    veto -->|No| vote{Split vote?}
+    vote -->|Yes| debate[One targeted debate] --> verdict([Verdict in caller order])
+    vote -->|No| verdict
+```
+
+The separate [idea evaluation pipeline](#the-pipeline-langgraph) uses blind review and deliberation, as shown in the replay above.
 
 ## One verdict, explained
 
 <!-- verdict:start -->
-From the recorded run [`01-transit-copilot.json`](fixtures/demo/01-transit-copilot.json) (`panel demo fixtures/demo/01-transit-copilot.json`): *Transit Copilot* — A phone app that watches the city's live bus/tram feeds and proactively reroutes commuters BEFORE a delay is officially announced, by detecting anomalies in veh…
+From the recorded run [`01-transit-copilot.json`](fixtures/demo/01-transit-copilot.json) (`panel demo fixtures/demo/01-transit-copilot.json`): *Transit Copilot*: A phone app that watches the city's live bus/tram feeds and proactively reroutes commuters BEFORE a delay is officially announced, by detecting anomalies in veh…
 
 1. **Round 1, blind**: judge 7, believer 8, scientist_eval 6, skeptic 5, investor 6, strategist 7, jury 7.
 2. **Cap**: the believer may not exceed median(others' blind scores) + 3 = **9.5**; it asked for 7 (blind: 8), within the cap.
 3. **Round 2, after reading everyone**: believer 8→7, skeptic 5→6; every change comes with a stated reason.
-4. **Verdict GO**: Feasible in 24h on public data with a demo that explains itself; every agent conditions the upside on one unmeasured number — the lead time over official alerts.
-5. **No average**: the synthesis reports the disagreement instead — *size of the lead-time advantage* (believer: the wedge is Citymapper-grade if it holds; skeptic: it may be 90 seconds of nothing), because the entire differentiation is this number.
+4. **Verdict GO**: Feasible in 24h on public data with a demo that explains itself; every agent conditions the upside on one unmeasured number: the lead time over official alerts.
+5. **No average**: the synthesis reports the disagreement: *size of the lead-time advantage* (believer: the wedge is Citymapper-grade if it holds; skeptic: it may be 90 seconds of nothing), because the entire differentiation is this number.
 6. **One next action**: Tonight, before any app code: log 24h of feed vs official alerts and compute the median lead time.
 <!-- verdict:end -->
 
@@ -54,26 +69,13 @@ All in [`evaluation.py::_normalize`](src/condorium/graph/evaluation.py) and the 
 | Averaged scores that hide the real question | the synthesis **never averages**: it lists disagreements; a major one (gap ≥ 3 or critical) triggers a debate of **exactly 2 agents, 1 round** |
 | Winner leaks in benchmark data | victory clues (prizes, badges, "winner"…) are **stripped before the committee sees an entry**; a paraphrased clue is a documented limit (strict `xfail` test) |
 
-## How it works
-
-```mermaid
-flowchart LR
-    idea([idea]) --> intake[Intake]
-    intake --> r1{{"Round 1 — 7 agents in parallel, blind"}}
-    r1 --> r2{{"Round 2 — each sees all round-1 opinions, must justify any change"}}
-    r2 --> norm["_normalize: cap · citation gate · neutral = ∅ · skeptic trim"]
-    norm --> syn["Synthesis — GO / ITERATE / PIVOT, disagreements, one action (no average)"]
-    syn -->|"gap ≥ 3 or critical"| debate["Debate: 2 agents, 1 round"] --> out([trace JSON])
-    syn --> out
-```
-
-More: the full [LangGraph pipeline](#the-pipeline-langgraph) (cohort generators, pre-filter, tournament, SQLite checkpointing), the [committee](#the-committee), the [benchmarks](#benchmarks).
-
 ## Web UI
 
 ```bash
 uv pip install -e ".[ui]" && .venv/bin/panel ui     # http://localhost:7860
 ```
+
+Or with Docker: `docker build -t condorium . && docker run --rm -it condorium` (add `panel ui` and map port 7860 for the web UI).
 
 **Replay (no key)** plays a recorded run agent by agent. **Live** streams a real evaluation. **Compare** evaluates two proposals against a rubric you can edit in the browser.
 
@@ -87,7 +89,7 @@ export ANTHROPIC_API_KEY=...        # or any LiteLLM provider:
 # export CONDORIUM_MODEL=mistral/mistral-large-latest
 # export CONDORIUM_MODEL=ollama/llama3        (fully local)
 
-# evaluate YOUR idea (the Interviewer refines it first — 5 questions max)
+# evaluate YOUR idea (the Interviewer refines it first: 5 questions max)
 panel eval "an app that ..." --mode hackathon --constraints "24h, team of 3"
 
 # generate ideas from one source, pre-filter, evaluate the survivors
@@ -98,16 +100,16 @@ panel tournament --sources hackathon,scientist,historian --context ctx.md --top 
 
 panel show <id>        # replay an evaluation      panel history
 panel report <id>      # self-contained HTML       panel dashboard
-panel pitch <id>       # pitch pack from the stored JSON — zero new LLM calls
+panel pitch <id>       # pitch pack from the stored JSON: zero new LLM calls
 panel record <id> --result "2nd place"             # feed the track record
-panel coach            # data-driven prompt diffs — YOU approve each one
+panel coach            # data-driven prompt diffs: YOU approve each one
 ```
 
 French prompt variants: add `--lang fr`.
 
 ## The pipeline (LangGraph)
 
-`Cohort → [Pre-filter] → Intake → Committee (2 rounds) → Synthesis → [Clerk if tournament]` — one `StateGraph`, native fan-out/fan-in, `interrupt()` for every human decision, SQLite checkpointing (an interrupted tournament resumes without re-paying completed calls). Print the live version: `panel graph`.
+`Cohort → [Pre-filter] → Intake → Committee (2 rounds) → Synthesis → [Clerk if tournament]`: one `StateGraph`, native fan-out/fan-in, `interrupt()` for every human decision, SQLite checkpointing (an interrupted tournament resumes without re-paying completed calls). Print the live version: `panel graph`.
 
 ```mermaid
 flowchart TD
@@ -122,16 +124,16 @@ flowchart TD
     collect -->|"1 idea"| map
     collect -->|"several"| pf["Pre-filter<br/>you pick the threshold"]
     pf --> map{{"map: one ISOLATED run per idea<br/>provenance masked in tournament"}}
-    subgraph eval ["per idea — strict isolation"]
-        intake[Intake] --> r1{{"ROUND 1 — parallel, blind"}}
+    subgraph eval ["per idea: strict isolation"]
+        intake[Intake] --> r1{{"ROUND 1: parallel, blind"}}
         r1 --> A[Judge] & B[Believer] & C[Scientist] & D[Skeptic] & E[Investor] & F[Strategist] & G["Jury*"]
-        A & B & C & D & E & F & G --> r2{{"ROUND 2 — sees all round-1 opinions"}}
-        r2 --> syn["Synthesis — NO averaging<br/>GO / ITERATE / PIVOT + one action"]
+        A & B & C & D & E & F & G --> r2{{"ROUND 2: sees all round-1 opinions"}}
+        r2 --> syn["Synthesis: NO averaging<br/>GO / ITERATE / PIVOT + one action"]
         syn -->|"major disagreement"| dbt["Targeted debate<br/>2 agents, 1 round"] --> save
         syn --> save[persist trace]
     end
     map --> eval
-    eval -->|tournament| clerk["Clerk — reads syntheses ONLY"] --> out[report]
+    eval -->|tournament| clerk["Clerk: reads syntheses ONLY"] --> out[report]
     eval --> out
 ```
 
@@ -141,7 +143,7 @@ flowchart TD
 
 | agent | evaluates | its leash |
 |---|---|---|
-| **Judge** | feasibility, execution | anchored rubrics (3 = unrealistic without exceptional resources, 8 = small team ships in months); in hackathon mode scores the *official* grid AND the *implicit* one (wow, polish, storytelling) separately; **may never fully reject** — must output a viable reduced scope |
+| **Judge** | feasibility, execution | anchored rubrics (3 = unrealistic without exceptional resources, 8 = small team ships in months); in hackathon mode scores the *official* grid AND the *implicit* one (wow, polish, storytelling) separately; **may never fully reject**: must output a viable reduced scope |
 | **Believer** | potential, differentiation | capped at median+3, real precedent required, zero love for generic templates |
 | **Scientist** | scientific grounding | verdicts `grounded` / `neutral` (no penalty, `score: null`) / `debunked` (with sources); API-retrieved references only |
 | **Skeptic** | assumptions, blind spots | every doubt ships with a test or is deleted; "it already exists" never suffices |
@@ -153,15 +155,8 @@ flowchart TD
 
 ## Benchmarks
 
-**Pairwise comparison** (`make bench`): the single judge, ChatEval, committee,
-and NVIDIA jury member use `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b`.
-The other jury members use Laguna XS 2.1 and Kimi K3.1 Pro. On all 44 held-out
-pairs over three seeds, frozen committee v4 led overall: **79% accuracy**
-(95% CI 71–86%), versus **63%** (55–71%) for ChatEval, the strongest overall
-reference. It used **2,703 tokens per decision**, with no position flips.
-Jury led on ICLR alone (82% vs. the committee's 79%, with overlapping intervals).
-See the [setup and replay commands](benchmarks/data/README.md#run-the-benchmark) and
-the [latest pairwise results](benchmarks/results.md).
+**Pairwise comparison** (`make bench`): see the [setup and replay commands](benchmarks/data/README.md#run-the-benchmark) and
+the [full per-seed results and diagnostics](benchmarks/results.md).
 
 **Earlier pointwise comparison: committee vs single judge** (`src/condorium/bench/versus.py`):
 
@@ -197,7 +192,7 @@ The Coach never edits a prompt itself. Every accepted diff is journaled with the
 
 ## Knowledge graph
 
-Winners ingested via `panel ingest <url>` or `panel bootstrap --dataset <path>` feed a typed NetworkX graph (`Project`, `Tech`, `Theme`, `Pattern`, `Paper` / `WON`, `USES`, `ABOUT`, `EXPLOITS_PATTERN`, `INSPIRED_BY`) serialized to a plain JSON file — no database. It powers:
+Winners ingested via `panel ingest <url>` or `panel bootstrap --dataset <path>` feed a typed NetworkX graph (`Project`, `Tech`, `Theme`, `Pattern`, `Paper` / `WON`, `USES`, `ABOUT`, `EXPLOITS_PATTERN`, `INSPIRED_BY`) serialized to a plain JSON file: no database. It powers:
 
 - the **Historian**, which hunts unexploited combinations ("this tech won in 3 themes but never in yours") and abstains honestly when the base is empty;
 - **calibration**: the 5 nearest past winners are injected into the Judge's and Jury's prompts in hackathon mode;
@@ -207,7 +202,7 @@ A weekly refresh is one external cron line: `python scripts/ingest_winners.py <u
 
 ## Examples
 
-[examples/](examples/) contains famous ideas at their initial stage — including [Airbnb as pitched in 2008](examples/airbnb-2008.md), the canonical "rejected by everyone, killed with *Craigslist exists*" idea. Run them through your own committee and check whether it does better than 2008's investors.
+[examples/](examples/) contains famous ideas at their initial stage: including [Airbnb as pitched in 2008](examples/airbnb-2008.md), the canonical "rejected by everyone, killed with *Craigslist exists*" idea. Run them through your own committee and check whether it does better than 2008's investors.
 
 ## Project layout
 
@@ -222,7 +217,9 @@ scripts/         ingest_winners.py, bootstrap_from_dataset.py
 ## Roadmap and known limitations
 
 - **Anti-leak cleaning is lexical.** Explicit clues ("won the Grand Prize ($5,000)") are removed and tested; a paraphrase ("took home the top honour of the night") survives. `tests/test_bench_antileak.py::test_paraphrased_winning_clue_is_removed` is a strict `xfail` that documents it. Next: an LLM or NLI-based leak detector as a second pass.
-- **The live comparison is small and partial.** Only seed 0 (3 pairs, 6 ideas, 1 tone case) completed on the NVIDIA NIM free tier; seeds 1 and 2 were stopped by sustained HTTP 429 throttling. One pair moves accuracy by 33 points: read the table as a measured sanity check, not a verdict. Finish it with the same command plus `--resume` (finished seeds and entries are cached, never re-paid). Next: more pairs, all 3 seeds, a second model.
+- **Only synthetic pairwise cases replay for free from a clean clone.** The ICLR response cache is not redistributed because responses can quote unlicensed text.
+- **Jury leads on ICLR by point estimate.** Its 82% [65%, 95%] exceeds committee v4's 79% [62%, 92%], with overlapping intervals. Next on dev: a paper rubric requiring quoted evidence for methodological flaws.
+- **HTTP 429 throttling.** NIM rate limits interrupted the held-out run; the cache let the runner resume. The older pointwise comparison only completed seed 0.
 - **Debate fires on every idea with this model** (6/6): the gap ≥ 3 trigger may be too loose for a 30B model's score spread.
 - **Synthetic pairs.** Winners and non-winners were written for this repo with deliberate quality gaps; real Devpost data (`panel bootstrap`) is supported but not redistributed.
 - **The demo is a replay** of recorded runs (said on screen and in `showcase/showcase.json`). `panel ui` → Live, or `panel eval`, computes live.
@@ -230,6 +227,6 @@ scripts/         ingest_winners.py, bootstrap_from_dataset.py
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) — community agents are the easiest entry point (a single markdown file), good first issues are labeled. Tests run without any API key: `pytest`.
+See [CONTRIBUTING.md](CONTRIBUTING.md): community agents are the easiest entry point (a single markdown file), good first issues are labeled. Tests run without any API key: `pytest`.
 
-MIT © Wassim Badraoui
+MIT license. Copyright Wassim Badraoui.

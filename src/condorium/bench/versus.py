@@ -1,4 +1,4 @@
-"""Committee vs single judge at equal token budget — measured, not assumed.
+"""Committee vs single judge at equal token budget: measured, not assumed.
 
 For every (winner, non-winner) pair from `pairs.build_pairs`:
   (a) the full committee evaluates each entry (two rounds, synthesis, debate);
@@ -114,7 +114,7 @@ def run_single_judge(title: str, text: str, mode: str, token_budget: int,
 # ---------------------------------------------------------- comparison
 
 def strength(verdict: str | None, score: float | None) -> tuple[int, float]:
-    """Verdict first, then median score — the same comparator for every system."""
+    """Verdict first, then median score: the same comparator for every system."""
     return (VERDICT_RANK.get(verdict or "", -1), score if score is not None else -1.0)
 
 

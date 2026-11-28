@@ -1,7 +1,7 @@
 """arXiv + Semantic Scholar clients.
 
-Every returned paper carries the verifiable URL the API itself provided —
-these URLs are the only ones the Scientist (generator or evaluator) may cite,
+Every returned paper carries the verifiable URL the API itself provided.
+These URLs are the only ones the Scientist (generator or evaluator) may cite,
 and the orchestrator gate (`filter_cited_references`) enforces it.
 """
 

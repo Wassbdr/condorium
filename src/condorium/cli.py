@@ -1,4 +1,4 @@
-"""`panel` — the condorium CLI."""
+"""`panel`: the condorium CLI."""
 
 from __future__ import annotations
 
@@ -36,12 +36,12 @@ def _answer_interrupt(payload: dict):
             f"risk {wow.get('risk')}/10)\n"
             f"[bold]2. mastered[/bold]: {mastered.get('tech')} (wow {mastered.get('wow')}/10, "
             f"risk {mastered.get('risk')}/10)",
-            title="Tech trade-off — you decide"))
+            title="Tech trade-off: you decide"))
         choice = Prompt.ask("Which one?", choices=["1", "2"], default="2")
         return "demo-wow tech" if choice == "1" else "mastered tech"
     if kind == "intake_validation":
         intake = payload.get("intake") or {}
-        console.print(Panel(json.dumps(intake, indent=2, ensure_ascii=False), title="Intake — validate"))
+        console.print(Panel(json.dumps(intake, indent=2, ensure_ascii=False), title="Intake: validate"))
         if Confirm.ask("Accept this intake?", default=True):
             return {"intake": intake}
         intake["restatement"] = Prompt.ask("Your restatement", default=intake.get("restatement", ""))
@@ -154,7 +154,7 @@ def tournament(
         "n_ideas": n, "top": top, "lang": lang, "run_id": run_id,
     }, run_id)
     _show_results(result)
-    console.print("[dim]interrupted? re-run the same command — the SqliteSaver "
+    console.print("[dim]interrupted? re-run the same command: the SqliteSaver "
                   "checkpoint resumes without re-paying completed calls[/dim]")
 
 
@@ -173,7 +173,7 @@ def demo(
         raise typer.Exit(1)
     for f in fixtures:
         show_deliberation(json.loads(f.read_text(encoding="utf-8")), pause=pause, source=f.name)
-    console.print(f"\n[bold]Replayed {len(fixtures)} recorded run(s)[/bold] — no model was "
+    console.print(f"\n[bold]Replayed {len(fixtures)} recorded run(s)[/bold]: no model was "
                   "called. Set an API key (any LiteLLM provider) for live evaluations.")
 
 
@@ -257,7 +257,7 @@ def ui(port: int = typer.Option(7860, help="Port"),
 
 @app.command()
 def stats():
-    """Influence matrix, round deltas, agreement, severity — full history."""
+    """Influence matrix, round deltas, agreement, severity: full history."""
     from .analytics.stats import full_stats
 
     console.print_json(json.dumps(full_stats(), ensure_ascii=False))
@@ -293,7 +293,7 @@ def bench(
                             mode=mode, out=out, workers=workers, resume=resume,
                             log=lambda m: console.print(f"[dim]{m}[/dim]"))
         console.print(versus_table(result))
-        console.print(f"[dim]model {result['model']} — "
+        console.print(f"[dim]model {result['model']}: "
                       f"{result['summary']['llm_calls_total']} LLM calls[/dim]")
         return
     if sycophancy:
@@ -307,7 +307,7 @@ def bench(
 
         result = run_bench(dataset, n=n, seed=seed)
     console.print(readme_table(result))
-    console.print("[dim]full results in evaluations/*.json — paste the table in the README[/dim]")
+    console.print("[dim]full results in evaluations/*.json: paste the table in the README[/dim]")
 
 
 @bench_app.command("pairwise")
@@ -419,7 +419,7 @@ def coach(dry_run: bool = typer.Option(False, "--dry-run",
         else:
             console.print("[yellow]skipped[/yellow]")
     if dry_run:
-        console.print(f"[dim]dry run — {len(proposals)} proposal(s) shown, none applied[/dim]")
+        console.print(f"[dim]dry run: {len(proposals)} proposal(s) shown, none applied[/dim]")
     else:
         console.print(f"{accepted}/{len(proposals)} diffs applied.")
 

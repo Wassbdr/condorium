@@ -5,6 +5,7 @@
 - Compare two proposals against a YAML or JSON rubric with `panel compare`, or read pairs from JSON Lines with `--batch`. The Python API and the web UI use the same comparison protocol.
 - Cache model responses by request and replay them offline with their original token usage.
 - Run the pairwise benchmark against a single judge, a jury, and ChatEval. The report includes accuracy, position, verbosity, tone, and token usage.
+- Freeze pairwise committee protocol v4: order proposals by content, validate quoted evidence, and derive numeric violations from typed requirements in the shared brief. Publish the complete held-out benchmark with bootstrap intervals and matched verdict-change rates.
 - Build a seeded evaluation set with synthetic proposals, ICLR pair identifiers, and held-out cases.
 
 ## 0.1.0

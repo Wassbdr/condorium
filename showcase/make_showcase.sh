@@ -38,7 +38,7 @@ if [ "${LIVE:-0}" = "1" ]; then
     --out showcase/results/versus_results.json
 fi
 
-python showcase/poster.py "$TRACE" showcase/results/versus_results.json showcase/poster.png
+python showcase/poster.py "$TRACE" benchmarks/results/test.json showcase/poster.png
 DEMO_TRACE="$TRACE" vhs showcase/demo.tape
 python showcase/build_json.py "$TRACE"   # also fills the README result blocks
 
@@ -49,12 +49,19 @@ from PIL import Image
 assert Image.open("showcase/poster.png").size == (1280, 720)
 gif = Image.open("showcase/demo.gif")
 assert gif.size[0] <= 1280, gif.size
-assert os.path.getsize("showcase/demo.gif") < 10 * 1024 * 1024
+assert os.path.getsize("showcase/demo.gif") < 10_000_000
+gif_duration = 0
+for i in range(gif.n_frames):
+    gif.seek(i)
+    gif_duration += gif.info["duration"] / 1000
+assert gif_duration <= 40, gif_duration
 probe = lambda f, e: subprocess.check_output(["ffprobe", "-v", "error", *e, f], text=True).strip()
 dur = float(probe("showcase/demo.mp4", ["-show_entries", "format=duration", "-of", "csv=p=0"]))
 codec = probe("showcase/demo.mp4", ["-select_streams", "v:0", "-show_entries",
                                     "stream=codec_name", "-of", "csv=p=0"])
 assert dur <= 40 and codec == "h264", (dur, codec)
-json.load(open("showcase/showcase.json"))
-print(f"showcase ok: demo {dur:.1f}s h264, gif {os.path.getsize('showcase/demo.gif')/1e6:.1f} MB")
+manifest = json.load(open("showcase/showcase.json"))
+assert manifest["demo"]["kind"] == "replay" and manifest["role"] == "Sole developer."
+print(f"showcase ok: MP4 {dur:.1f}s h264; GIF {gif_duration:.1f}s {gif.width}x{gif.height}, "
+      f"{os.path.getsize('showcase/demo.gif'):,} bytes; poster 1280x720")
 PY

@@ -22,9 +22,9 @@ from .comparison import (
 from .config import SETTINGS
 from .display import believer_cap, format_score
 
-REPLAY_NOTE = ("> **Replay of a recorded run** — no LLM is called, no API key is needed. "
+REPLAY_NOTE = ("> **Replay of a recorded run**: no LLM is called, no API key is needed. "
                "The opinions below were recorded from a past live run.")
-LIVE_NOTE = "> **Live run** — every opinion below is being generated now by `{model}`."
+LIVE_NOTE = "> **Live run**: every opinion below is being generated now by `{model}`."
 ORDER = ("judge", "believer", "scientist_eval", "skeptic", "investor", "strategist", "jury")
 
 
@@ -53,17 +53,17 @@ def render(record: dict, note: str, status: str = "") -> str:
         state = (f"asked {b.get('uncapped_score')} → **capped to {b['score']}**"
                  if b.get("capped") else f"{b.get('score')} is within the cap")
         out += ["", f"**Anti-sycophancy cap (code):** believer ≤ median(others' blind "
-                    f"scores) + 3 = **{limit:g}** — {state}"]
+                    f"scores) + 3 = **{limit:g}**: {state}"]
     syn = record.get("synthesis") or {}
     if syn:
         out += ["", f"### Verdict: {syn.get('verdict', '?')}", "", syn.get("consensus", ""),
                 "", "*No average is computed: disagreements are shown instead.*"]
         for d in syn.get("disagreements") or []:
-            crit = " — **critical**" if d.get("critical") else ""
+            crit = ": **critical**" if d.get("critical") else ""
             out.append(f"- **{d.get('topic', '')}** (gap {d.get('gap', '?')}: "
                        f"{', '.join(d.get('agents', []))}){crit}: {d.get('positions', '')}")
         if syn.get("debate_outcome"):
-            out.append(f"\n**Targeted debate:** {syn['debate_outcome']} — "
+            out.append(f"\n**Targeted debate:** {syn['debate_outcome']}: "
                        f"{syn.get('debate_conclusion', '')}")
         out += ["", f"**Next action:** {syn.get('action', '')}"]
     return "\n".join(out)
@@ -125,7 +125,7 @@ def build_app():
     import gradio as gr
 
     traces = recorded_traces()
-    with gr.Blocks(title="Condorium — idea committee") as app:
+    with gr.Blocks(title="Condorium: idea committee") as app:
         gr.Markdown("# Condorium\nA committee of LLM agents judges an idea in two rounds "
                     "(blind, then after deliberation). Guardrails are enforced in code.")
         with gr.Tab("Replay (no key)"):

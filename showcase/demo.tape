@@ -1,5 +1,5 @@
 # Replays one recorded deliberation (no API key, no LLM call).
-# Rendered by showcase/make_showcase.sh — do not edit the outputs by hand.
+# Rendered by showcase/make_showcase.sh; do not edit outputs by hand.
 Output showcase/demo.gif
 Output showcase/demo.mp4
 

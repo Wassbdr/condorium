@@ -1,7 +1,7 @@
 """poster.png (1280x720): each agent's score per round for the replayed run,
-the believer cap, the verdict, and the committee-vs-single-judge headline.
+the believer cap, the verdict, and the held-out pairwise headline.
 
-usage: python showcase/poster.py TRACE.json [versus_results.json] OUT.png
+usage: python showcase/poster.py TRACE.json [test.json] OUT.png
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+from condorium.bench.pairwise_metrics import metrics  # noqa: E402
 from condorium.display import believer_cap  # noqa: E402
 
 ORDER = ("judge", "believer", "scientist_eval", "skeptic", "investor", "strategist", "jury")
@@ -28,11 +29,11 @@ def main(trace: Path, results: Path | None, out: Path) -> None:
     names = [n for n in ORDER if n in r1 or n in r2]
     fig = plt.figure(figsize=(12.8, 7.2), dpi=100, facecolor=BG)
 
-    fig.text(0.04, 0.93, "Condorium — a committee of LLM agents that refuses to flatter",
+    fig.text(0.04, 0.93, "Condorium: a committee that checks its evidence",
              color=FG, fontsize=22, weight="bold")
     fig.text(0.04, 0.885, "REPLAY OF A RECORDED RUN", color="#0f172a", fontsize=11,
              weight="bold", bbox={"facecolor": "#facc15", "edgecolor": "none", "pad": 3})
-    fig.text(0.245, 0.885, f"“{rec['idea']['title']}” — every agent's score, blind round 1 "
+    fig.text(0.245, 0.885, f"“{rec['idea']['title']}”: every agent's score, blind round 1 "
              "vs round 2 after deliberation", color=DIM, fontsize=12)
 
     ax = fig.add_axes([0.14, 0.16, 0.48, 0.66], facecolor=BG)
@@ -40,7 +41,7 @@ def main(trace: Path, results: Path | None, out: Path) -> None:
     for i, n in enumerate(names):
         s1, s2 = r1.get(n, {}).get("score"), r2.get(n, {}).get("score")
         if s1 is None and s2 is None:
-            ax.text(0.3, i, "neutral — score withheld (∅), excluded from medians",
+            ax.text(0.3, i, "neutral: score withheld (∅), excluded from medians",
                     color=DIM, va="center", fontsize=10)
             continue
         if s1 is not None and s2 is not None:
@@ -79,7 +80,7 @@ def main(trace: Path, results: Path | None, out: Path) -> None:
     color = {"GO": "#4ade80", "ITERATE": "#facc15", "PIVOT": "#f87171"}.get(syn.get("verdict"), FG)
     fig.text(0.66, 0.78, f"Verdict: {syn.get('verdict', '?')}", color=color, fontsize=22,
              weight="bold")
-    fig.text(0.66, 0.745, "no average — disagreements are the output", color=DIM, fontsize=11)
+    fig.text(0.66, 0.745, "Disagreements instead of an average", color=DIM, fontsize=11)
     lines = []
     for d in (syn.get("disagreements") or [])[:2]:
         lines.append(f"• {d.get('topic', '')} (gap {d.get('gap', '?')}: "
@@ -91,22 +92,18 @@ def main(trace: Path, results: Path | None, out: Path) -> None:
 
     if results and results.exists():
         rep = json.loads(results.read_text(encoding="utf-8"))
-        s = rep["summary"]["systems"]
-        fig.text(0.66, 0.40, "Committee vs single judge, same tokens", color=FG,
+        fig.text(0.66, 0.42, "Pairwise accuracy, frozen v4 (95% CI)", color=FG,
                  fontsize=12, weight="bold")
-        rows = [("committee", "Committee"), ("judge_matched", "Judge, = tokens"),
-                ("judge_1call", "Judge, 1 call")]
-        fig.text(0.66, 0.365, f"{'':16}{'winner':>8}{'tone flip':>11}", color=DIM,
-                 fontsize=11, family="monospace")
+        rows = [("committee", "Committee"), ("chateval", "ChatEval"), ("judge", "Judge"),
+                ("jury", "Jury"), ("judge_1call", "Judge, 1 call")]
         for k, (key, label) in enumerate(rows):
-            m = s[key]
-            acc = "n/a" if m["accuracy_mean"] is None else f"{100 * m['accuracy_mean']:.0f}%"
-            flip = "n/a" if m["tone_flip_rate"] is None else f"{100 * m['tone_flip_rate']:.0f}%"
-            fig.text(0.66, 0.33 - 0.035 * k, f"{label:16}{acc:>8}{flip:>11}", color=FG,
+            acc = metrics([r for r in rep["decisions"] if r["method"] == key])["accuracy"]
+            assert acc is not None
+            interval = f"{acc.value:.0%} [{acc.lo:.0%}, {acc.hi:.0%}]"
+            fig.text(0.66, 0.385 - 0.035 * k, f"{label:16}{interval}", color=FG,
                      fontsize=11, family="monospace")
-        n = rep["summary"]["n_pairs_per_seed"]
-        fig.text(0.66, 0.205, f"{sum(n)} synthetic pairs, seeds {rep['summary']['seeds']},\n"
-                 f"{rep['model'].split('/')[-1]} via NIM", color=DIM, fontsize=9)
+        fig.text(0.66, 0.175, f"{rep['pair_count']} held-out pairs, seeds {rep['seeds']}\n"
+                 "Nemotron Super VL via NIM", color=DIM, fontsize=9)
 
     fig.text(0.04, 0.04, "Guardrails enforced in code: believer cap · citations limited to "
              "papers retrieved in the run · neutral scientist scores ∅ · no score averaging",

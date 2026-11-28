@@ -508,6 +508,10 @@ def test_metrics_resample_pair_units_and_use_matched_controls():
     assert result["slot_a"].value == 0.5
     assert result["verbosity"].value == -1
     assert result["tone"].value == 0.5
+    assert result["verbosity_change"].value == result["tone_change"].value == 1
+    assert metrics(rows[:2])["verbosity_change"] is None
+    assert metrics([rows[2]])["verbosity_change"] is None
+    assert metrics([*rows[:2], rows[2] | {"winner": "a"}])["verbosity_change"].value == 0
     assert result["tokens"].value == 30
     assert result["calls"].value == 3
     assert result["debate"].value == 1 / 6

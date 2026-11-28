@@ -14,7 +14,15 @@ import yaml
 
 BOOTSTRAP_DRAWS = 2000
 BOOTSTRAP_SEED = 42
-QUALITY = ("accuracy", "synthetic", "iclr", "position_flip", "slot_a", "verbosity", "tone")
+QUALITY = ("accuracy", "synthetic", "iclr", "position_flip", "slot_a", "verbosity", "tone",
+           "verbosity_change", "tone_change")
+QUALITY_LABELS = ("Accuracy", "Synthetic", "ICLR", "Position flip", "Slot A", "Verbosity delta",
+                  "Tone delta", "Verbosity verdict change", "Tone verdict change")
+ALTERATION_NOTE = (
+    "Only the ground-truth weaker item is padded for verbosity or framed enthusiastically "
+    "for tone. Deltas are altered minus control accuracy (positive means a gain); verdict "
+    "change is the share differing from the same pair, seed, and order, including ties."
+)
 COST = ("tokens", "calls", "debate", "dropped", "abstains", "violations_kept",
         "violations_dropped")
 
@@ -87,6 +95,9 @@ def metrics(rows: Sequence[dict]) -> dict[str, Estimate | None]:
         for kind in ("verbosity", "tone"):
             if altered := cases.get((kind, "ab")):
                 observations[kind][pair].append(_accuracy(altered) - _accuracy(ab))
+                observations[f"{kind}_change"][pair].append(
+                    float(altered["winner"] != ab["winner"])
+                )
     return {name: _estimate(values) for name, values in observations.items()}
 
 
@@ -100,6 +111,21 @@ def _cell(value: Estimate | None, name: str) -> str:
     else:
         form = lambda v: f"{v:,.1f}"  # noqa: E731
     return f"{form(value.value)} [{form(value.lo)}, {form(value.hi)}]"
+
+
+def _methods(report: dict) -> list[str]:
+    return [m for m in ("judge_1call", *report["methods"]) if m != "judge_1call"
+            or "judge" in report["methods"]]
+
+
+def pooled_table(report: dict) -> str:
+    columns = (*QUALITY, "tokens", "calls")
+    labels = ("Method", *QUALITY_LABELS, "Tokens / decision", "Calls / decision")
+    lines = ["| " + " | ".join(labels) + " |", "| " + " | ".join(["---"] * len(labels)) + " |"]
+    for method in _methods(report):
+        summary = metrics([r for r in report["decisions"] if r["method"] == method])
+        lines.append("| " + " | ".join((method, *(_cell(summary[k], k) for k in columns))) + " |")
+    return "\n".join(lines)
 
 
 def _render_split(report: dict) -> str:
@@ -140,18 +166,15 @@ def _render_split(report: dict) -> str:
         lines.append(f"{cause}. Results are partial for: {skipped}.")
     failures = sum(len(r["failures"]) for r in records if r["method"] != "judge_1call")
     lines.extend([f"Parse failures: {failures}. See the per-decision JSON for raw outputs.", ""])
-    methods = [m for m in ("judge_1call", *report["methods"]) if m != "judge_1call"
-               or "judge" in report["methods"]]
     summaries = []
-    for method in methods:
+    for method in _methods(report):
         all_rows = [r for r in records if r["method"] == method]
         for seed in (None, *report["seeds"]):
             rows = all_rows if seed is None else [r for r in all_rows if r["seed"] == seed]
             summaries.append((method, "pooled" if seed is None else str(seed),
                               len(rows), metrics(rows)))
     for columns, names in (
-        (QUALITY, ("Accuracy", "Synthetic", "ICLR", "Position flip", "Slot A",
-                   "Verbosity delta", "Tone delta")),
+        (QUALITY, QUALITY_LABELS),
         (COST, ("Tokens / decision", "Calls / decision", "Debate rate",
                 "Quotes dropped / decision", "Abstains / decision", "Violations kept / decision",
                 "Violations dropped / decision")),
@@ -213,9 +236,8 @@ def render_results(reports: Sequence[dict], iterations: Sequence[dict] = ()) -> 
         "# Pairwise benchmark results\n\n"
         "Cells show the estimate and a 95% percentile interval from 2,000 pair-bootstrap "
         "draws (seed 42). Pooled intervals resample pairs across seeds. Accuracy uses both "
-        "orders with ties worth half a hit. Verbosity and tone compare the altered item with "
-        "the same pair in its original order. Slot A counts explicit A picks; a tie is "
-        "not an A pick. Token totals include cached usage.\n\n"
+        "orders with ties worth half a hit. Slot A counts explicit A picks; a tie is "
+        f"not an A pick. Token totals include cached usage.\n\n{ALTERATION_NOTE}\n\n"
     )
     return header + "\n".join(_render_split(report) for report in reports) + _render_iterations(
         iterations

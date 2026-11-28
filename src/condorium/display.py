@@ -54,11 +54,11 @@ def show_evaluation(record: dict) -> None:
     lines = [f"[{VERDICT_STYLE.get(verdict, 'bold')}]{verdict}[/]  {syn.get('consensus', '')}"]
     for d in syn.get("disagreements") or []:
         crit = " [red](critical)[/red]" if d.get("critical") else ""
-        lines.append(f"\n[bold]Disagreement[/bold]{crit} — {d.get('topic', '')} "
+        lines.append(f"\n[bold]Disagreement[/bold]{crit}: {d.get('topic', '')} "
                      f"[dim](gap {d.get('gap', '?')}: {', '.join(d.get('agents', []))})[/dim]\n"
                      f"  {d.get('positions', '')}\n  [dim]{d.get('why_it_matters', '')}[/dim]")
     if syn.get("debate_outcome"):
-        lines.append(f"\n[bold]Targeted debate[/bold]: {syn['debate_outcome']} — "
+        lines.append(f"\n[bold]Targeted debate[/bold]: {syn['debate_outcome']}: "
                      f"{syn.get('debate_conclusion', '')}")
     lines.append(f"\n[bold]Next action[/bold]: {syn.get('action', '')}")
     console.print(Panel("\n".join(lines), title="Synthesis", border_style="magenta"))
@@ -80,7 +80,7 @@ def believer_cap(record: dict) -> float | None:
 
 
 REPLAY_BANNER = ("[bold black on yellow] REPLAY OF A RECORDED RUN [/] "
-                 "[dim]no LLM call, no API key — outputs were recorded from a past live run[/dim]")
+                 "[dim]no LLM call, no API key: outputs were recorded from a past live run[/dim]")
 
 
 def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> None:
@@ -102,7 +102,7 @@ def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> Non
 
     r1, r2 = record.get("round1", {}), record.get("round2", {})
     names = [n for n in r1 if n in r2] + [n for n in r2 if n not in r1]
-    blind = Table(title="Round 1 — blind (no agent sees another)", title_justify="left")
+    blind = Table(title="Round 1: blind (no agent sees another)", title_justify="left")
     blind.add_column("Agent", style="cyan", no_wrap=True, min_width=14)
     blind.add_column("R1", justify="right", no_wrap=True, min_width=2)
     blind.add_column("One-line view")
@@ -124,7 +124,7 @@ def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> Non
             title="Anti-sycophancy cap (enforced in code)", border_style="red"))
         step()
 
-    deliberation = Table(title="Round 2 — after reading every round-1 opinion",
+    deliberation = Table(title="Round 2: after reading every round-1 opinion",
                          title_justify="left")
     deliberation.add_column("Agent", style="cyan", no_wrap=True, min_width=14)
     deliberation.add_column("R1", justify="right", no_wrap=True, min_width=2)
@@ -145,7 +145,7 @@ def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> Non
              "[dim]No average is computed: the disagreements are the output.[/dim]"]
     for d in syn.get("disagreements") or []:
         crit = " [red](critical)[/red]" if d.get("critical") else ""
-        lines.append(f"\n[bold]Disagreement[/bold]{crit} — {d.get('topic', '')} "
+        lines.append(f"\n[bold]Disagreement[/bold]{crit}: {d.get('topic', '')} "
                      f"[dim](gap {d.get('gap', '?')}: {', '.join(d.get('agents', []))})[/dim]\n"
                      f"  {d.get('positions', '')}")
     lines.append(f"\n[bold]Next action[/bold]: {syn.get('action', '')}")

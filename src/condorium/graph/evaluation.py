@@ -1,4 +1,4 @@
-"""The evaluation subgraph — runs for ONE idea, in total isolation.
+"""The evaluation subgraph: runs for ONE idea, in total isolation.
 
 intake -> round 1 (parallel fan-out, agents blind to each other)
        -> round 2 (parallel, each agent sees all round-1 opinions)
@@ -112,7 +112,7 @@ def _research_for_idea(state: EvalState) -> dict:
 # ------------------------------------------------------------------ nodes
 
 def intake_node(state: EvalState) -> dict:
-    """LLM call only — the human-validation interrupt lives in intake_gate so
+    """LLM call only: the human-validation interrupt lives in intake_gate so
     that resuming never re-pays this call (interrupt() replays its node)."""
     prompt = load_prompt("system/intake.md", state.get("lang"))
     idea = state["idea"]
@@ -188,7 +188,7 @@ def find_major_disagreement(state: EvalState) -> dict | None:
 
 
 def debate_node(state: EvalState) -> dict:
-    """One round, two agents, one topic — hard structural limits."""
+    """One round, two agents, one topic: hard structural limits."""
     disagreement = find_major_disagreement(state)
     if not disagreement:
         return {"debate": {}}

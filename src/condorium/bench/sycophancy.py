@@ -1,4 +1,4 @@
-"""The anti-sycophancy test — the project's positioning, made measurable.
+"""The anti-sycophancy test: the project's positioning, made measurable.
 
 Three phrasings of the SAME idea (enthusiastic / neutral / deprecating),
 evaluated by the full committee in isolation and in randomized order.

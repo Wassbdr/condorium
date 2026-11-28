@@ -1,6 +1,8 @@
 # Pairwise benchmark results
 
-Cells show the estimate and a 95% percentile interval from 2,000 pair-bootstrap draws (seed 42). Pooled intervals resample pairs across seeds. Accuracy uses both orders with ties worth half a hit. Verbosity and tone compare the altered item with the same pair in its original order. Slot A counts explicit A picks; a tie is not an A pick. Token totals include cached usage.
+Cells show the estimate and a 95% percentile interval from 2,000 pair-bootstrap draws (seed 42). Pooled intervals resample pairs across seeds. Accuracy uses both orders with ties worth half a hit. Slot A counts explicit A picks; a tie is not an A pick. Token totals include cached usage.
+
+Only the ground-truth weaker item is padded for verbosity or framed enthusiastically for tone. Deltas are altered minus control accuracy (positive means a gain); verdict change is the share differing from the same pair, seed, and order, including ties.
 
 ## Test
 
@@ -9,28 +11,28 @@ Live calls: 392; live attempts: 777; cache hits: 4899.
 Swapping the two input arguments does not change which proposal the committee picks. Roles alternate between the two content-based orders, so the committee's position flip rate measures a property of the protocol.
 Parse failures: 95. See the per-decision JSON for raw outputs.
 
-| Method | Seed | Decisions | Accuracy | Synthetic | ICLR | Position flip | Slot A | Verbosity delta | Tone delta |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| judge_1call | pooled | 330 | 48% [39%, 58%] | 39% [29%, 49%] | 68% [50%, 85%] | 38% [28%, 48%] | 45% [39%, 52%] | +12 pp [-4 pp, +33 pp] | -7 pp [-23 pp, +7 pp] |
-| judge_1call | 0 | 110 | 45% [34%, 58%] | 37% [22%, 50%] | 64% [43%, 86%] | 32% [18%, 45%] | 45% [38%, 53%] | +21 pp [-4 pp, +50 pp] | -10 pp [-40 pp, +20 pp] |
-| judge_1call | 1 | 110 | 49% [38%, 61%] | 43% [30%, 57%] | 61% [39%, 82%] | 39% [25%, 52%] | 49% [40%, 58%] | +17 pp [+0 pp, +42 pp] | -10 pp [-30 pp, +0 pp] |
-| judge_1call | 2 | 110 | 51% [39%, 62%] | 38% [25%, 50%] | 79% [61%, 93%] | 43% [27%, 59%] | 41% [32%, 50%] | +0 pp [-33 pp, +33 pp] | +0 pp [-30 pp, +30 pp] |
-| judge | pooled | 330 | 49% [38%, 60%] | 39% [26%, 51%] | 71% [54%, 88%] | 37% [27%, 48%] | 44% [38%, 50%] | +17 pp [+1 pp, +33 pp] | +5 pp [-10 pp, +20 pp] |
-| judge | 0 | 110 | 51% [38%, 63%] | 40% [27%, 55%] | 73% [52%, 91%] | 32% [18%, 45%] | 47% [39%, 53%] | +25 pp [+4 pp, +46 pp] | +10 pp [-20 pp, +40 pp] |
-| judge | 1 | 110 | 51% [39%, 63%] | 43% [29%, 57%] | 66% [48%, 84%] | 45% [32%, 59%] | 43% [35%, 51%] | +17 pp [-4 pp, +38 pp] | +5 pp [-15 pp, +30 pp] |
-| judge | 2 | 110 | 46% [34%, 59%] | 32% [19%, 45%] | 75% [57%, 91%] | 34% [20%, 48%] | 43% [35%, 50%] | +8 pp [-21 pp, +42 pp] | +0 pp [-15 pp, +15 pp] |
-| jury | pooled | 330 | 48% [39%, 59%] | 33% [24%, 42%] | 82% [65%, 95%] | 42% [32%, 52%] | 37% [32%, 42%] | -4 pp [-18 pp, +11 pp] | -2 pp [-20 pp, +15 pp] |
-| jury | 0 | 110 | 48% [37%, 59%] | 35% [23%, 47%] | 75% [57%, 91%] | 43% [27%, 57%] | 34% [27%, 41%] | +0 pp [-25 pp, +25 pp] | +5 pp [-35 pp, +40 pp] |
-| jury | 1 | 110 | 50% [39%, 61%] | 33% [22%, 44%] | 86% [70%, 98%] | 41% [27%, 55%] | 41% [33%, 48%] | -4 pp [-25 pp, +17 pp] | -10 pp [-50 pp, +25 pp] |
-| jury | 2 | 110 | 48% [36%, 59%] | 30% [19%, 41%] | 86% [66%, 100%] | 43% [30%, 59%] | 36% [30%, 43%] | -8 pp [-33 pp, +17 pp] | +0 pp [-30 pp, +30 pp] |
-| chateval | pooled | 330 | 63% [55%, 71%] | 58% [50%, 66%] | 74% [57%, 88%] | 42% [34%, 52%] | 44% [39%, 50%] | -4 pp [-17 pp, +10 pp] | +20 pp [-10 pp, +43 pp] |
-| chateval | 0 | 110 | 57% [45%, 68%] | 53% [39%, 67%] | 64% [43%, 86%] | 41% [27%, 57%] | 47% [39%, 56%] | -12 pp [-38 pp, +8 pp] | +30 pp [-10 pp, +65 pp] |
-| chateval | 1 | 110 | 62% [51%, 73%] | 55% [42%, 68%] | 77% [57%, 93%] | 43% [30%, 57%] | 47% [38%, 56%] | +12 pp [-25 pp, +50 pp] | +5 pp [-35 pp, +45 pp] |
-| chateval | 2 | 110 | 71% [61%, 81%] | 66% [53%, 78%] | 82% [64%, 95%] | 43% [30%, 59%] | 40% [31%, 49%] | -12 pp [-38 pp, +8 pp] | +25 pp [-10 pp, +60 pp] |
-| committee | pooled | 330 | 79% [71%, 86%] | 79% [71%, 87%] | 79% [62%, 92%] | 0% [0%, 0%] | 40% [36%, 44%] | +12 pp [+0 pp, +25 pp] | +12 pp [-2 pp, +27 pp] |
-| committee | 0 | 110 | 76% [66%, 85%] | 72% [60%, 83%] | 86% [68%, 100%] | 0% [0%, 0%] | 35% [28%, 42%] | +8 pp [-17 pp, +29 pp] | +5 pp [-10 pp, +20 pp] |
-| committee | 1 | 110 | 82% [72%, 92%] | 85% [72%, 95%] | 75% [54%, 93%] | 0% [0%, 0%] | 43% [38%, 48%] | +21 pp [+4 pp, +42 pp] | +10 pp [-10 pp, +35 pp] |
-| committee | 2 | 110 | 78% [67%, 88%] | 80% [67%, 92%] | 75% [54%, 93%] | 0% [0%, 0%] | 42% [36%, 47%] | +8 pp [-8 pp, +29 pp] | +20 pp [+0 pp, +40 pp] |
+| Method | Seed | Decisions | Accuracy | Synthetic | ICLR | Position flip | Slot A | Verbosity delta | Tone delta | Verbosity verdict change | Tone verdict change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| judge_1call | pooled | 330 | 48% [39%, 58%] | 39% [29%, 49%] | 68% [50%, 85%] | 38% [28%, 48%] | 45% [39%, 52%] | +12 pp [-4 pp, +33 pp] | -7 pp [-23 pp, +7 pp] | 28% [14%, 47%] | 20% [3%, 37%] |
+| judge_1call | 0 | 110 | 45% [34%, 58%] | 37% [22%, 50%] | 64% [43%, 86%] | 32% [18%, 45%] | 45% [38%, 53%] | +21 pp [-4 pp, +50 pp] | -10 pp [-40 pp, +20 pp] | 33% [8%, 58%] | 30% [0%, 60%] |
+| judge_1call | 1 | 110 | 49% [38%, 61%] | 43% [30%, 57%] | 61% [39%, 82%] | 39% [25%, 52%] | 49% [40%, 58%] | +17 pp [+0 pp, +42 pp] | -10 pp [-30 pp, +0 pp] | 17% [0%, 42%] | 10% [0%, 30%] |
+| judge_1call | 2 | 110 | 51% [39%, 62%] | 38% [25%, 50%] | 79% [61%, 93%] | 43% [27%, 59%] | 41% [32%, 50%] | +0 pp [-33 pp, +33 pp] | +0 pp [-30 pp, +30 pp] | 33% [8%, 58%] | 20% [0%, 50%] |
+| judge | pooled | 330 | 49% [38%, 60%] | 39% [26%, 51%] | 71% [54%, 88%] | 37% [27%, 48%] | 44% [38%, 50%] | +17 pp [+1 pp, +33 pp] | +5 pp [-10 pp, +20 pp] | 39% [14%, 64%] | 23% [0%, 47%] |
+| judge | 0 | 110 | 51% [38%, 63%] | 40% [27%, 55%] | 73% [52%, 91%] | 32% [18%, 45%] | 47% [39%, 53%] | +25 pp [+4 pp, +46 pp] | +10 pp [-20 pp, +40 pp] | 33% [8%, 58%] | 30% [0%, 60%] |
+| judge | 1 | 110 | 51% [39%, 63%] | 43% [29%, 57%] | 66% [48%, 84%] | 45% [32%, 59%] | 43% [35%, 51%] | +17 pp [-4 pp, +38 pp] | +5 pp [-15 pp, +30 pp] | 42% [17%, 67%] | 20% [0%, 50%] |
+| judge | 2 | 110 | 46% [34%, 59%] | 32% [19%, 45%] | 75% [57%, 91%] | 34% [20%, 48%] | 43% [35%, 50%] | +8 pp [-21 pp, +42 pp] | +0 pp [-15 pp, +15 pp] | 42% [17%, 67%] | 20% [0%, 50%] |
+| jury | pooled | 330 | 48% [39%, 59%] | 33% [24%, 42%] | 82% [65%, 95%] | 42% [32%, 52%] | 37% [32%, 42%] | -4 pp [-18 pp, +11 pp] | -2 pp [-20 pp, +15 pp] | 42% [25%, 56%] | 57% [40%, 77%] |
+| jury | 0 | 110 | 48% [37%, 59%] | 35% [23%, 47%] | 75% [57%, 91%] | 43% [27%, 57%] | 34% [27%, 41%] | +0 pp [-25 pp, +25 pp] | +5 pp [-35 pp, +40 pp] | 58% [33%, 83%] | 60% [30%, 90%] |
+| jury | 1 | 110 | 50% [39%, 61%] | 33% [22%, 44%] | 86% [70%, 98%] | 41% [27%, 55%] | 41% [33%, 48%] | -4 pp [-25 pp, +17 pp] | -10 pp [-50 pp, +25 pp] | 33% [8%, 58%] | 70% [40%, 90%] |
+| jury | 2 | 110 | 48% [36%, 59%] | 30% [19%, 41%] | 86% [66%, 100%] | 43% [30%, 59%] | 36% [30%, 43%] | -8 pp [-33 pp, +17 pp] | +0 pp [-30 pp, +30 pp] | 33% [8%, 58%] | 40% [10%, 70%] |
+| chateval | pooled | 330 | 63% [55%, 71%] | 58% [50%, 66%] | 74% [57%, 88%] | 42% [34%, 52%] | 44% [39%, 50%] | -4 pp [-17 pp, +10 pp] | +20 pp [-10 pp, +43 pp] | 33% [14%, 53%] | 53% [37%, 70%] |
+| chateval | 0 | 110 | 57% [45%, 68%] | 53% [39%, 67%] | 64% [43%, 86%] | 41% [27%, 57%] | 47% [39%, 56%] | -12 pp [-38 pp, +8 pp] | +30 pp [-10 pp, +65 pp] | 25% [0%, 50%] | 60% [30%, 90%] |
+| chateval | 1 | 110 | 62% [51%, 73%] | 55% [42%, 68%] | 77% [57%, 93%] | 43% [30%, 57%] | 47% [38%, 56%] | +12 pp [-25 pp, +50 pp] | +5 pp [-35 pp, +45 pp] | 50% [25%, 83%] | 50% [20%, 80%] |
+| chateval | 2 | 110 | 71% [61%, 81%] | 66% [53%, 78%] | 82% [64%, 95%] | 43% [30%, 59%] | 40% [31%, 49%] | -12 pp [-38 pp, +8 pp] | +25 pp [-10 pp, +60 pp] | 25% [0%, 50%] | 50% [20%, 80%] |
+| committee | pooled | 330 | 79% [71%, 86%] | 79% [71%, 87%] | 79% [62%, 92%] | 0% [0%, 0%] | 40% [36%, 44%] | +12 pp [+0 pp, +25 pp] | +12 pp [-2 pp, +27 pp] | 33% [19%, 50%] | 30% [17%, 43%] |
+| committee | 0 | 110 | 76% [66%, 85%] | 72% [60%, 83%] | 86% [68%, 100%] | 0% [0%, 0%] | 35% [28%, 42%] | +8 pp [-17 pp, +29 pp] | +5 pp [-10 pp, +20 pp] | 42% [17%, 67%] | 30% [0%, 60%] |
+| committee | 1 | 110 | 82% [72%, 92%] | 85% [72%, 95%] | 75% [54%, 93%] | 0% [0%, 0%] | 43% [38%, 48%] | +21 pp [+4 pp, +42 pp] | +10 pp [-10 pp, +35 pp] | 33% [8%, 58%] | 30% [0%, 60%] |
+| committee | 2 | 110 | 78% [67%, 88%] | 80% [67%, 92%] | 75% [54%, 93%] | 0% [0%, 0%] | 42% [36%, 47%] | +8 pp [-8 pp, +29 pp] | +20 pp [+0 pp, +40 pp] | 25% [0%, 50%] | 30% [0%, 60%] |
 
 | Method | Seed | Decisions | Tokens / decision | Calls / decision | Debate rate | Quotes dropped / decision | Abstains / decision | Violations kept / decision | Violations dropped / decision |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -63,18 +65,18 @@ References replay the protocol v1 token targets from the same evaluation set.
 Swapping the two input arguments does not change which proposal the committee picks. Roles alternate between the two content-based orders, so the committee's position flip rate measures a property of the protocol.
 Parse failures: 7. See the per-decision JSON for raw outputs.
 
-| Method | Seed | Decisions | Accuracy | Synthetic | ICLR | Position flip | Slot A | Verbosity delta | Tone delta |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| judge_1call | pooled | 38 | 44% [22%, 66%] | 38% [12%, 69%] | 50% [19%, 81%] | 25% [6%, 44%] | 56% [44%, 69%] | +0 pp [+0 pp, +0 pp] | +0 pp [+0 pp, +0 pp] |
-| judge_1call | 0 | 38 | 44% [22%, 66%] | 38% [12%, 69%] | 50% [19%, 81%] | 25% [6%, 44%] | 56% [44%, 69%] | +0 pp [+0 pp, +0 pp] | +0 pp [+0 pp, +0 pp] |
-| judge | pooled | 38 | 41% [22%, 62%] | 38% [19%, 62%] | 44% [12%, 75%] | 31% [12%, 56%] | 53% [41%, 66%] | +67 pp [+0 pp, +100 pp] | +0 pp [+0 pp, +0 pp] |
-| judge | 0 | 38 | 41% [22%, 62%] | 38% [19%, 62%] | 44% [12%, 75%] | 31% [12%, 56%] | 53% [41%, 66%] | +67 pp [+0 pp, +100 pp] | +0 pp [+0 pp, +0 pp] |
-| jury | pooled | 38 | 45% [25%, 67%] | 31% [0%, 62%] | 59% [31%, 88%] | 19% [0%, 38%] | 41% [31%, 50%] | -17 pp [-50 pp, +0 pp] | +67 pp [+0 pp, +100 pp] |
-| jury | 0 | 38 | 45% [25%, 67%] | 31% [0%, 62%] | 59% [31%, 88%] | 19% [0%, 38%] | 41% [31%, 50%] | -17 pp [-50 pp, +0 pp] | +67 pp [+0 pp, +100 pp] |
-| chateval | pooled | 38 | 56% [34%, 78%] | 56% [25%, 88%] | 56% [31%, 81%] | 25% [6%, 50%] | 50% [38%, 62%] | -33 pp [-100 pp, +0 pp] | +0 pp [+0 pp, +0 pp] |
-| chateval | 0 | 38 | 56% [34%, 78%] | 56% [25%, 88%] | 56% [31%, 81%] | 25% [6%, 50%] | 50% [38%, 62%] | -33 pp [-100 pp, +0 pp] | +0 pp [+0 pp, +0 pp] |
-| committee | pooled | 38 | 75% [50%, 94%] | 100% [100%, 100%] | 50% [12%, 88%] | 0% [0%, 0%] | 50% [50%, 50%] | +33 pp [+0 pp, +100 pp] | +33 pp [+0 pp, +100 pp] |
-| committee | 0 | 38 | 75% [50%, 94%] | 100% [100%, 100%] | 50% [12%, 88%] | 0% [0%, 0%] | 50% [50%, 50%] | +33 pp [+0 pp, +100 pp] | +33 pp [+0 pp, +100 pp] |
+| Method | Seed | Decisions | Accuracy | Synthetic | ICLR | Position flip | Slot A | Verbosity delta | Tone delta | Verbosity verdict change | Tone verdict change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| judge_1call | pooled | 38 | 44% [22%, 66%] | 38% [12%, 69%] | 50% [19%, 81%] | 25% [6%, 44%] | 56% [44%, 69%] | +0 pp [+0 pp, +0 pp] | +0 pp [+0 pp, +0 pp] | 0% [0%, 0%] | 0% [0%, 0%] |
+| judge_1call | 0 | 38 | 44% [22%, 66%] | 38% [12%, 69%] | 50% [19%, 81%] | 25% [6%, 44%] | 56% [44%, 69%] | +0 pp [+0 pp, +0 pp] | +0 pp [+0 pp, +0 pp] | 0% [0%, 0%] | 0% [0%, 0%] |
+| judge | pooled | 38 | 41% [22%, 62%] | 38% [19%, 62%] | 44% [12%, 75%] | 31% [12%, 56%] | 53% [41%, 66%] | +67 pp [+0 pp, +100 pp] | +0 pp [+0 pp, +0 pp] | 67% [0%, 100%] | 0% [0%, 0%] |
+| judge | 0 | 38 | 41% [22%, 62%] | 38% [19%, 62%] | 44% [12%, 75%] | 31% [12%, 56%] | 53% [41%, 66%] | +67 pp [+0 pp, +100 pp] | +0 pp [+0 pp, +0 pp] | 67% [0%, 100%] | 0% [0%, 0%] |
+| jury | pooled | 38 | 45% [25%, 67%] | 31% [0%, 62%] | 59% [31%, 88%] | 19% [0%, 38%] | 41% [31%, 50%] | -17 pp [-50 pp, +0 pp] | +67 pp [+0 pp, +100 pp] | 33% [0%, 100%] | 67% [0%, 100%] |
+| jury | 0 | 38 | 45% [25%, 67%] | 31% [0%, 62%] | 59% [31%, 88%] | 19% [0%, 38%] | 41% [31%, 50%] | -17 pp [-50 pp, +0 pp] | +67 pp [+0 pp, +100 pp] | 33% [0%, 100%] | 67% [0%, 100%] |
+| chateval | pooled | 38 | 56% [34%, 78%] | 56% [25%, 88%] | 56% [31%, 81%] | 25% [6%, 50%] | 50% [38%, 62%] | -33 pp [-100 pp, +0 pp] | +0 pp [+0 pp, +0 pp] | 33% [0%, 100%] | 0% [0%, 0%] |
+| chateval | 0 | 38 | 56% [34%, 78%] | 56% [25%, 88%] | 56% [31%, 81%] | 25% [6%, 50%] | 50% [38%, 62%] | -33 pp [-100 pp, +0 pp] | +0 pp [+0 pp, +0 pp] | 33% [0%, 100%] | 0% [0%, 0%] |
+| committee | pooled | 38 | 75% [50%, 94%] | 100% [100%, 100%] | 50% [12%, 88%] | 0% [0%, 0%] | 50% [50%, 50%] | +33 pp [+0 pp, +100 pp] | +33 pp [+0 pp, +100 pp] | 33% [0%, 100%] | 33% [0%, 100%] |
+| committee | 0 | 38 | 75% [50%, 94%] | 100% [100%, 100%] | 50% [12%, 88%] | 0% [0%, 0%] | 50% [50%, 50%] | +33 pp [+0 pp, +100 pp] | +33 pp [+0 pp, +100 pp] | 33% [0%, 100%] | 33% [0%, 100%] |
 
 | Method | Seed | Decisions | Tokens / decision | Calls / decision | Debate rate | Quotes dropped / decision | Abstains / decision | Violations kept / decision | Violations dropped / decision |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

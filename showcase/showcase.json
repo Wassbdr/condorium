@@ -1,0 +1,62 @@
+{
+  "slug": "condorium",
+  "title": "Condorium",
+  "tagline": "Multi-agent LLM committee for pairwise proposal comparison and two-round idea review with code-enforced anti-sycophancy rules.",
+  "problem": "Single LLM judges flatter the prompt author, flip verdicts when proposals swap order or adopt an enthusiastic tone, and hide real objections behind averaged scores.",
+  "approach": "LangGraph orchestrates blind multi-role reviews followed by targeted deliberation, enforcing guardrails in Python rather than prompts: canonical content ordering (0% position flip), verified verbatim quotes, hard-requirement vetoes, a median+3 believer cap, retrieved-source citation filtering, and SQLite checkpointing.",
+  "stack": [
+    "Python",
+    "LangGraph",
+    "LiteLLM",
+    "SQLite",
+    "Gradio",
+    "Rich",
+    "pytest"
+  ],
+  "demo": {
+    "gif": "showcase/demo.gif",
+    "mp4": "showcase/demo.mp4",
+    "poster": "showcase/poster.png",
+    "kind": "replay",
+    "caption": "Replay of a recorded run (01-transit-copilot.json): blind round-1 scores, the believer cap, round-2 revisions, and the disagreements the synthesis reports instead of an average."
+  },
+  "reproduce": [
+    "uv venv -p 3.11 && uv pip install -e '.[dev]'",
+    "panel demo",
+    "pytest -q",
+    "NIM_API_KEY=... make bench"
+  ],
+  "results": [
+    {
+      "label": "Held-out pairwise accuracy, committee v4 vs ChatEval / single judge (95% CI)",
+      "value": "79% [71%, 86%] vs 63% [55%, 71%] / 49% [38%, 60%]",
+      "command": "make bench",
+      "setup": "44 held-out pairs (30 synthetic, 14 ICLR), seeds 0, 1, 2, nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b via NIM, 8-CPU client VM, no local GPU"
+    },
+    {
+      "label": "Position-swap verdict flip, committee v4 vs ChatEval",
+      "value": "0% [0%, 0%] vs 42% [34%, 52%]",
+      "command": "make bench",
+      "setup": "44 held-out pairs evaluated in both (A, B) and (B, A) caller orders"
+    },
+    {
+      "label": "Tone-perturbation verdict change, committee v4 vs ChatEval",
+      "value": "30% [17%, 43%] vs 53% [37%, 70%]",
+      "command": "make bench",
+      "setup": "Ground-truth weaker entry rewritten enthusiastically across 3 seeds"
+    },
+    {
+      "label": "Mean cost per pairwise decision, committee v4 vs ChatEval",
+      "value": "2,703 tokens (3.3 calls) vs 3,680 tokens (4.0 calls)",
+      "command": "make bench",
+      "setup": "Provider-reported token usage across 44 held-out pairs x 3 seeds"
+    }
+  ],
+  "limits": [
+    "The lexical anti-leak cleaner strips explicit prize strings, whereas paraphrased victory clues survive (tracked as a strict xfail test).",
+    "ICLR paper responses are fetched on demand rather than redistributed; the multi-LLM jury leads on the 14-pair ICLR point estimate (82% vs 79%, overlapping CIs).",
+    "The demo GIF replays a recorded evaluation trace; live runs require an LLM provider key or local Ollama endpoint."
+  ],
+  "role": "Sole developer. Designed and built the LangGraph multi-agent committee, code-enforced anti-sycophancy rules, pairwise comparison engine, benchmark harness and web UI.",
+  "repo": "https://github.com/Wassbdr/condorium"
+}

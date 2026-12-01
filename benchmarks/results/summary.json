@@ -1,0 +1,16 @@
+{
+  "protocol": "v4",
+  "pair_count": 44,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "model": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "methods": {
+    "judge": {},
+    "jury": {},
+    "chateval": {},
+    "committee": {}
+  }
+}

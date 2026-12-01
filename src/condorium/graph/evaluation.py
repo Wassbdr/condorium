@@ -1,4 +1,4 @@
-"""The evaluation subgraph — runs for ONE idea, in total isolation.
+"""The evaluation subgraph: runs for ONE idea, in total isolation.
 
 intake -> round 1 (parallel fan-out, agents blind to each other)
        -> round 2 (parallel, each agent sees all round-1 opinions)
@@ -20,8 +20,8 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from ..config import SETTINGS
 from ..analytics import traces
+from ..config import SETTINGS
 from ..knowledge.calibration import nearest_winners_block
 from ..llm import complete_json
 from ..prompts import AgentPrompt, committee_prompts, load_prompt, render
@@ -31,8 +31,6 @@ from ..state import EvalState, median, opinion_scores
 
 MAJOR_GAP = 3
 
-
-# ---------------------------------------------------------------- helpers
 
 def _idea_block(state: EvalState) -> str:
     idea = state["idea"]
@@ -68,10 +66,13 @@ def _render_agent_prompt(prompt: AgentPrompt, state: EvalState) -> str:
     return render(prompt.body, **values)
 
 
-def _normalize(name: str, opinion: dict, state: EvalState, round_no: int) -> dict:
+def _normalize(name: str, raw_opinion: dict | list, state: EvalState, round_no: int) -> dict:
     """Code-enforced guardrails, applied to every parsed opinion."""
-    if not isinstance(opinion, dict):
-        opinion = {"score": None, "verdict": str(opinion)}
+    opinion: dict
+    if isinstance(raw_opinion, dict):
+        opinion = raw_opinion
+    else:
+        opinion = {"score": None, "verdict": str(raw_opinion)}
     if name == "skeptic":
         # A doubt without a test is deleted: watchouts beyond the tests list drop.
         watchouts = opinion.get("watchouts") or []
@@ -89,6 +90,7 @@ def _normalize(name: str, opinion: dict, state: EvalState, round_no: int) -> dic
         med = median(list(opinion_scores(others).values()))
         if med is not None and isinstance(opinion.get("score"), (int, float)):
             cap = med + 3
+            opinion["cap_limit"] = cap
             if opinion["score"] > cap:
                 opinion["uncapped_score"] = opinion["score"]
                 opinion["score"] = int(cap)
@@ -108,7 +110,7 @@ def _research_for_idea(state: EvalState) -> dict:
 # ------------------------------------------------------------------ nodes
 
 def intake_node(state: EvalState) -> dict:
-    """LLM call only — the human-validation interrupt lives in intake_gate so
+    """LLM call only: the human-validation interrupt lives in intake_gate so
     that resuming never re-pays this call (interrupt() replays its node)."""
     prompt = load_prompt("system/intake.md", state.get("lang"))
     idea = state["idea"]
@@ -184,7 +186,7 @@ def find_major_disagreement(state: EvalState) -> dict | None:
 
 
 def debate_node(state: EvalState) -> dict:
-    """One round, two agents, one topic — hard structural limits."""
+    """One round, two agents, one topic: hard structural limits."""
     disagreement = find_major_disagreement(state)
     if not disagreement:
         return {"debate": {}}

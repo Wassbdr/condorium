@@ -1,5 +1,7 @@
 """Web UI logic, keyless: example traces and a live run on the mock LLM."""
 
+import pytest
+
 from condorium import ui
 
 
@@ -34,3 +36,8 @@ def test_only_a_trace_with_a_recorded_block_is_called_recorded():
     note = ui.trace_note(rec)
     assert "Replay of a recorded run" in note and "some/model" in note
     assert "recorded" not in ui.trace_note({"idea": {"provenance": "user"}}).lower()
+
+
+def test_app_builds(sandbox):
+    pytest.importorskip("gradio")
+    assert ui.build_app() is not None

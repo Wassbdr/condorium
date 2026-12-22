@@ -93,7 +93,7 @@ Implemented in [`evaluation.py::_normalize`](src/condorium/graph/evaluation.py),
 | Averaging away the real trade-off | No code **averages** the scores. The synthesis prompt asks for explicit disagreements, and code starts a 2-agent, 1-round debate when one has a score gap `>= 3` or is flagged critical |
 | Fabricated proposal quotes in `compare` | Quotes and numeric requirement violations are checked against source text; ungrounded claims are dropped |
 
-## Example walkthrough (`panel demo`)
+## Example walkthrough (`panel demo --illustrative`)
 
 This is an illustration of the output format and of the rules, written by hand (`panel demo --illustrative`). It is not evidence of what a model would answer.
 

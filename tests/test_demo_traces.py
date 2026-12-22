@@ -70,3 +70,20 @@ def test_html_report_keeps_every_disagreement_and_escapes_model_text():
     page = synthesis_html(record)
     assert page.count("<li>") == len(record["synthesis"]["disagreements"])
     assert "<script>" not in page and "(critical)" in page and "declared a gap of 0" in page
+
+
+def test_revision_mark_follows_the_scores_not_the_declared_word(monkeypatch):
+    monkeypatch.setattr(display.console, "_width", 160)
+    trace = {
+        "round1": {"judge": {"score": 6}, "skeptic": {"score": 5}, "investor": {"score": 5}},
+        "round2": {"judge": {"score": 5, "revision": "maintained"},
+                   "skeptic": {"score": 5, "revision": "maintained: nothing new"},
+                   "investor": {"score": 5, "revision": "new reason, same score"}},
+    }
+    with display.console.capture() as capture:
+        display.show_evaluation(trace)
+    rows = {name: line for line in capture.get().splitlines()
+            for name in trace["round1"] if name in line}
+    assert "↺" in rows["judge"]
+    assert "↺" not in rows["skeptic"]
+    assert "↺" in rows["investor"]

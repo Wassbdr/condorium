@@ -15,4 +15,4 @@
 ## 0.1.0
 
 - Evaluate one idea through blind review, deliberation, and a final verdict.
-- Generate and rank ideas in a tournament or replay a recorded run with `panel demo`.
+- Generate and rank ideas in a tournament or step through example traces with `panel demo`.

@@ -1,14 +1,14 @@
-"""Web UI logic, keyless: replay of a recorded trace and a live run on the mock LLM."""
+"""Web UI logic, keyless: example traces and a live run on the mock LLM."""
 
 from condorium import ui
 
 
-def test_replay_streams_and_says_it_is_recorded(sandbox):
-    traces = ui.recorded_traces()
+def test_bundled_traces_are_labelled_as_illustrative(sandbox):
+    traces = ui.demo_traces()
     assert traces, "bundled demo traces must be found"
     frames = list(ui.replay(next(iter(traces.values())), pause=0))
     assert len(frames) > 10
-    assert all("Replay of a recorded run" in f for f in frames)
+    assert all("Illustrative example" in f and "recorded" not in f.lower() for f in frames)
     assert "Verdict:" in frames[-1] and "No average" in frames[-1]
     assert "median(others' blind scores) + 3" in frames[-1]
 
@@ -25,5 +25,12 @@ def test_capped_believer_is_rendered():
     rec = {"idea": {"title": "x"},
            "round1": {"believer": {"score": 10}, "judge": {"score": 4}, "skeptic": {"score": 4}},
            "round2": {"believer": {"score": 7, "uncapped_score": 10, "capped": True}}}
-    md = ui.render(rec, ui.REPLAY_NOTE)
+    md = ui.render(rec, ui.trace_note(rec))
     assert "capped to 7" in md and "= **7**" in md
+
+
+def test_only_a_trace_with_a_recorded_block_is_called_recorded():
+    rec = {"recorded": {"model": "some/model", "date_utc": "2026-01-02"}}
+    note = ui.trace_note(rec)
+    assert "Replay of a recorded run" in note and "some/model" in note
+    assert "recorded" not in ui.trace_note({"idea": {"provenance": "user"}}).lower()

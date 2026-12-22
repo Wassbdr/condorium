@@ -17,8 +17,8 @@
     "gif": "showcase/demo.gif",
     "mp4": "showcase/demo.mp4",
     "poster": "showcase/poster.png",
-    "kind": "replay",
-    "caption": "Replay of a recorded run (01-transit-copilot.json): blind round-1 scores, the believer cap, round-2 revisions, and the disagreements the synthesis reports instead of an average."
+    "kind": "illustrative",
+    "caption": "Illustrative example written by hand (01-transit-copilot.json), shown by the real display code: blind round-1 scores, the believer cap, round-2 revisions, and disagreements instead of an average. Not a model run."
   },
   "reproduce": [
     "uv venv -p 3.11 && uv pip install -e '.[dev]'",
@@ -55,7 +55,7 @@
   "limits": [
     "The lexical anti-leak cleaner strips explicit prize strings, whereas paraphrased victory clues survive (tracked as a strict xfail test).",
     "ICLR paper responses are fetched on demand rather than redistributed; the multi-LLM jury leads on the 14-pair ICLR point estimate (82% vs 79%, overlapping CIs).",
-    "The demo GIF replays a recorded evaluation trace; live runs require an LLM provider key or local Ollama endpoint."
+    "The demo GIF shows a hand-written illustrative trace, not a model run; live runs require an LLM provider key or local Ollama endpoint."
   ],
   "role": "Sole developer. Designed and built the LangGraph multi-agent committee, code-enforced anti-sycophancy rules, pairwise comparison engine, benchmark harness and web UI.",
   "repo": "https://github.com/Wassbdr/condorium"

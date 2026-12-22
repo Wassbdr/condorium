@@ -79,13 +79,22 @@ def believer_cap(record: dict) -> float | None:
     return None if med is None else med + 3
 
 
-REPLAY_BANNER = ("[bold black on yellow] REPLAY OF A RECORDED RUN [/] "
-                 "[dim]no LLM call, no API key: outputs were recorded from a past live run[/dim]")
+def trace_label(record: dict) -> tuple[str, str]:
+    """What a trace file is: only scripts/record_trace.py writes a `recorded` block."""
+    recorded = record.get("recorded")
+    if recorded:
+        return ("REPLAY OF A RECORDED RUN",
+                f"no LLM call now: outputs recorded with {recorded.get('model', '?')} "
+                f"on {recorded.get('date_utc', '?')}")
+    if (record.get("idea") or {}).get("provenance") == "demo":
+        return ("ILLUSTRATIVE EXAMPLE",
+                "written by hand in the trace format, not a model run; no LLM call, no API key")
+    return ("SAVED TRACE", "shown from a file: no LLM call")
 
 
 def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> None:
-    """Replay one recorded evaluation step by step: blind round 1, the
-    believer cap, round 2 revisions, then disagreements (never an average)."""
+    """Show one evaluation trace step by step: blind round 1, the
+    believer cap (limit recomputed here; everything else is read from the trace), round 2 revisions, then disagreements (never an average)."""
     import time
 
     def step() -> None:
@@ -93,7 +102,9 @@ def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> Non
             time.sleep(pause)
 
     idea = record.get("idea", {})
-    console.print(REPLAY_BANNER)
+    label, detail = trace_label(record)
+    banner = f"[bold black on yellow] {label} [/] [dim]{detail}[/dim]"
+    console.print(banner)
     if source:
         console.print(f"[dim]trace: {source}[/dim]")
     console.rule(f"[bold]{idea.get('title', record.get('eval_id', '?'))}")
@@ -121,7 +132,7 @@ def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> Non
         console.print(Panel(
             f"believer round-2 score ≤ median(others' blind scores) + 3 = [bold]{limit:g}[/bold]"
             f"\nbeliever asked for {raw}  ->  {state}",
-            title="Anti-sycophancy cap (enforced in code)", border_style="red"))
+            title="Believer cap: the limit is recomputed by the code", border_style="red"))
         step()
 
     deliberation = Table(title="Round 2: after reading every round-1 opinion",
@@ -150,7 +161,7 @@ def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> Non
                      f"  {d.get('positions', '')}")
     lines.append(f"\n[bold]Next action[/bold]: {syn.get('action', '')}")
     console.print(Panel("\n".join(lines), title="Synthesis", border_style="magenta"))
-    console.print(REPLAY_BANNER)
+    console.print(banner)
 
 
 def show_ranking(run: dict, evaluations: list[dict] | None = None) -> None:

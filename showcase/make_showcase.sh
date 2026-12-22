@@ -38,11 +38,7 @@ if [ "${LIVE:-0}" = "1" ]; then
     --out showcase/results/versus_results.json
 fi
 
-# The poster prints the benchmark headline from the per-decision results, which
-# are not in the repository: without them the committed poster is kept.
-if [ -f benchmarks/results/test.json ]; then
-  python showcase/poster.py "$TRACE" benchmarks/results/test.json showcase/poster.png
-fi
+python showcase/poster.py "$TRACE" showcase/poster.png
 DEMO_TRACE="$TRACE" vhs showcase/demo.tape
 
 # acceptance checks for the portfolio site

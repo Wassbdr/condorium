@@ -16,7 +16,7 @@ from .bench.pairset import Rubric as ProtocolRubric
 from .compare import MODEL, TEMPERATURE, Comparison, Evidence, Review, Violation, Winner
 from .compare import compare as _compare
 from .config import BUNDLED_DIR, SETTINGS
-from .llm import OfflineCacheMiss, is_rate_limit
+from .llm import MissingAPIKey, OfflineCacheMiss, is_rate_limit
 
 __all__ = ["Comparison", "Criterion", "Evidence", "Item", "Review", "Rubric", "Violation",
            "Winner", "compare"]
@@ -159,7 +159,7 @@ def comparison_error(exc: Exception, model: str) -> str | None:
     if isinstance(exc, OfflineCacheMiss):
         return (f"Offline cache miss for {model}. Set CONDORIUM_CACHE to a directory with a "
                 f"matching response, or unset CONDORIUM_OFFLINE and set {_provider_key(model)}.")
-    if isinstance(exc, ValueError):
+    if isinstance(exc, (ValueError, MissingAPIKey)):
         return str(exc)
     kind = type(exc).__name__
     status = getattr(exc, "status_code", None)

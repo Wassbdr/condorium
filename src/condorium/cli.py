@@ -357,7 +357,7 @@ def bench_pairwise(
     from .bench.pairset import DEFAULT_RUBRIC, PAPER_RUBRIC, Split, load_rubric
     from .bench.pairwise import load_pairs, run_pairwise
     from .bench.pairwise_metrics import write_results
-    from .llm import OfflineCacheMiss
+    from .llm import MissingAPIKey, OfflineCacheMiss
 
     if split not in ("dev", "test"):
         raise typer.BadParameter("Choose dev or test.", param_hint="--split")
@@ -395,7 +395,7 @@ def bench_pairwise(
             previous_report=previous_report,
         )
         write_results(report, output, iterations_path=root / "iterations.yaml")
-    except (OSError, ValueError, OfflineCacheMiss) as exc:
+    except (OSError, ValueError, OfflineCacheMiss, MissingAPIKey) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(1) from exc
     typer.echo(f"Wrote {len(report['decisions'])} decisions to {output / f'{split}.json'}. "

@@ -11,7 +11,8 @@
 - `panel demo` replays two real recorded runs. The two hand-written examples moved to `panel demo --illustrative`. Only a trace with a `recorded` block is called recorded.
 - Disagreements say "same score, different reasons" or how many points apart the agents are, recomputed from the round-2 scores, and flag a declared gap that does not match. The result of a targeted debate is shown in replays.
 - `panel ui` listens on 127.0.0.1 by default (`--host` to change it).
-- `panel eval` and `panel tournament` report a missing key in one line.
+- A missing key for a known provider is reported at once, before LiteLLM is imported and without any network access. Local and unknown providers, and cache replays, are never blocked.
+- LiteLLM reads its bundled price list instead of downloading it (unless `LITELLM_LOCAL_MODEL_COST_MAP` is set).
 - Strip more victory clues in the anti-leak filter: medal wording, "our victory", team rankings and non-dollar amounts.
 - Fix the Docker build, which failed on the missing benchmark rubrics.
 - Stop telling users that re-running `panel tournament` resumes it: each run gets a new id.

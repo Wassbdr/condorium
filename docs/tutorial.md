@@ -11,7 +11,13 @@ source .venv/bin/activate
 Give your rubric a name and list the criteria that should separate a stronger
 proposal from a weaker one. Each criterion needs a unique name and a one-line
 description. Write descriptions that point to something a reviewer can find
-in the proposal. See [the pilot rubric](../examples/pilot-rubric.yaml) for a
+in the proposal.
+
+Criteria have no `weight`. Each reviewer gives one overall preference for A or
+B, so there is no sum that a weight could change. Say in the description what
+matters most, for example `The budget limit matters more than any other point`.
+
+See [the pilot rubric](../examples/pilot-rubric.yaml) for a
 worked example. JSON files use the same fields.
 
 ## Compare two items

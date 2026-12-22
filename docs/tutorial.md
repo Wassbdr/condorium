@@ -1,10 +1,13 @@
 # Compare your own proposals
 
-Install from the repository with `make install`, then activate the environment:
+Install the `panel` command:
 
 ```sh
-source .venv/bin/activate
+uv tool install "condorium[ui] @ git+https://github.com/Wassbdr/condorium"
 ```
+
+The examples below use files from the repository. Clone it to run them as
+written, or use your own files.
 
 ## Write a rubric
 
@@ -66,9 +69,9 @@ The command emits one JSON object per pair in input order. Without
 
 ## Without a paid key: a local model
 
-Any local server works. `ollama/NAME` uses Ollama, and `hosted_vllm/NAME` with
-`HOSTED_VLLM_API_BASE` uses any server with an OpenAI-compatible address, such
-as llama.cpp or vLLM, without a key. (`openai/NAME` with `OPENAI_API_BASE` also
+`ollama/NAME` uses Ollama, and `hosted_vllm/NAME` with `HOSTED_VLLM_API_BASE`
+uses a server with an OpenAI-compatible address, such as llama.cpp or vLLM,
+without a key. Only llama.cpp was tried here. (`openai/NAME` with `OPENAI_API_BASE` also
 reaches such a server, but the client then wants `OPENAI_API_KEY` set to any
 word.)
 

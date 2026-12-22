@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased / 0.2.0
+## 0.2.0 (not released yet)
 
 - Compare two proposals against a YAML or JSON rubric with `panel compare`, or read pairs from JSON Lines with `--batch`. The Python API and the web UI use the same comparison protocol.
 - Cache model responses by request and replay them offline with their original token usage.
@@ -11,6 +11,8 @@
 - Add `CONDORIUM_LLM_TIMEOUT` for slow local models, and a tutorial section with a real local run without a paid key.
 - Add `panel rank` to order three or more proposals by comparing every pair, with cycles reported. The ranking is not measured.
 - Add `--max-calls` to `panel compare` and `panel rank`, and show the model calls and tokens of each comparison.
+- Install with one `uv tool install` command. The README covers your own proposals first, says when to use another tool, and moves the internals to `docs/how-it-works.md`.
+- Mark an agent as revised when its score moves, whatever the model declares.
 - The GIF, MP4 and poster show one of the recorded runs.
 - `panel demo` replays two real recorded runs. The two hand-written examples moved to `panel demo --illustrative`. Only a trace with a `recorded` block is called recorded.
 - Disagreements say "same score, different reasons" or how many points apart the agents are, recomputed from the round-2 scores, and flag a declared gap that does not match. The result of a targeted debate is shown in replays.

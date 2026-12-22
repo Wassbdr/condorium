@@ -243,7 +243,8 @@ def check_api_key(model: str, request: dict[str, Any]) -> None:
     wanted = " or ".join(keys[:2] if provider != "anthropic" else keys[:1])
     raise MissingAPIKey(
         f"No API key for {model}. Set {wanted}. Without a paid key, set CONDORIUM_MODEL to a "
-        "local model (ollama/NAME, or openai/NAME with OPENAI_API_BASE), or run `panel demo`."
+        "local model (ollama/NAME, or hosted_vllm/NAME with HOSTED_VLLM_API_BASE for an "
+        "OpenAI-compatible server), or run `panel demo`."
     )
 
 

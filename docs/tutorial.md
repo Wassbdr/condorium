@@ -64,6 +64,62 @@ panel compare --batch pairs.jsonl --rubric examples/pilot-rubric.yaml --json
 The command emits one JSON object per pair in input order. Without
 `--json`, it prints the votes and evidence for each pair.
 
+## Without a paid key: a local model
+
+Any local server works. `ollama/NAME` uses Ollama, and `hosted_vllm/NAME` with
+`HOSTED_VLLM_API_BASE` uses any server with an OpenAI-compatible address, such
+as llama.cpp or vLLM, without a key. (`openai/NAME` with `OPENAI_API_BASE` also
+reaches such a server, but the client then wants `OPENAI_API_KEY` set to any
+word.)
+
+A small model on a CPU is slow. The three reviews are sent together and queue
+up, so raise the time allowed per call (90 seconds by default) with
+`CONDORIUM_LLM_TIMEOUT`. `CONDORIUM_RPM=0` turns off the pause between calls.
+
+This was run once here, with llama.cpp (build b13368) serving
+[Ministral 3 3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF)
+(`Q4_K_M` file, 2.1 GB) on a busy 12-thread CPU, without a GPU:
+
+```sh
+llama-server -m Ministral-3-3B-Instruct-2512-Q4_K_M.gguf --alias ministral -c 8192 -np 1 -t 6 --host 127.0.0.1 --port 8089
+
+# in another terminal
+export HOSTED_VLLM_API_BASE=http://127.0.0.1:8089/v1
+export CONDORIUM_LLM_TIMEOUT=600 CONDORIUM_RPM=0
+panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml --model hosted_vllm/ministral
+```
+
+It took 198 seconds and printed:
+
+```text
+Winner: Proposal A
+Debate: no
+
+Blind votes
+  judge: abstain
+  skeptic: a
+    Proposal B: "skip baseline measurements to give staff more time for deployment"
+  scientist: abstain
+
+Model calls: 3, tokens: 1,276
+```
+
+Read this as a weak result. A is the expected winner, but one vote out of three
+decided it: the two other reviewers gave no usable answer. A vote counts only
+when the reply is complete and quotes the text. Small models often fail at this.
+Nothing here measures how often a local model is right.
+
+With Ollama, the same comparison would be the command below. It was not tried
+here.
+
+```sh
+ollama pull llama3
+CONDORIUM_LLM_TIMEOUT=600 CONDORIUM_RPM=0 panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml --model ollama/llama3
+```
+
+`panel eval` takes the model from `CONDORIUM_MODEL` instead of `--model`, and
+makes many more calls. It was not tried with a local model.
+
 ## Rank three or more
 
 ```sh

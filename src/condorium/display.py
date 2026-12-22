@@ -92,7 +92,10 @@ def show_evaluation(record: dict) -> None:
     r1, r2 = record.get("round1", {}), record.get("round2", {})
     for name in sorted(set(r1) | set(r2)):
         o1, o2 = r1.get(name, {}), r2.get(name, {})
-        revised = o2.get("revision") not in (None, "", "maintained")
+        # the score decides: a model can lower its score and still write "maintained"
+        said = str(o2.get("revision") or "maintained").lower()
+        revised = bool(o2) and (o1.get("score") != o2.get("score")
+                                or not said.startswith("maintained"))
         flags = []
         if revised:
             flags.append("↺")

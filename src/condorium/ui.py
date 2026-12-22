@@ -164,7 +164,7 @@ def build_app():
                 try:
                     yield from live(t, x, m)
                 except Exception as exc:  # surface provider/key errors in the page
-                    yield f"**Live run failed:** `{type(exc).__name__}: {str(exc)[:300]}`"
+                    yield f"**Live run failed:** `{type(exc).__name__}: {str(exc)[:500]}`"
 
             go.click(run_live, [title, text, mode], live_out)
         with gr.Tab("Compare"):

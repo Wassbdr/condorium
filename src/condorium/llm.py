@@ -7,9 +7,11 @@ Tests replace `_completion` to run without network access or keys.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -186,8 +188,69 @@ def _provider_params(model: str, params: dict[str, Any]) -> dict[str, Any]:
     return params
 
 
+class MissingAPIKey(RuntimeError):
+    """A known hosted provider has no key: nothing to retry, nothing to send."""
+
+
+# provider -> (key variables, variables that point it at another server)
+PROVIDER_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "nvidia_nim": (("NVIDIA_NIM_API_KEY", "NIM_API_KEY"), ("NVIDIA_NIM_API_BASE",)),
+    "anthropic": (("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"),
+                  ("ANTHROPIC_API_BASE", "ANTHROPIC_BASE_URL")),
+    "openai": (("OPENAI_API_KEY",), ("OPENAI_API_BASE", "OPENAI_BASE_URL")),
+    "gemini": (("GEMINI_API_KEY", "GOOGLE_API_KEY"), ("GEMINI_API_BASE",)),
+}
+
+
+def _dotenv_names() -> set[str]:
+    """Variables LiteLLM will load from a .env file when it is imported."""
+    if os.environ.get("LITELLM_MODE", "DEV") != "DEV":
+        return set()
+    spec = importlib.util.find_spec("litellm")
+    if spec is None or spec.origin is None:
+        return set()
+    for folder in Path(spec.origin).parents:
+        if (folder / ".env").is_file():
+            from dotenv import dotenv_values
+
+            return {name for name, value in dotenv_values(folder / ".env").items() if value}
+    return set()
+
+
+def check_api_key(model: str, request: dict[str, Any]) -> None:
+    """Fail at once, offline and without importing LiteLLM, when the key is surely missing.
+
+    Only known hosted providers are checked. A local or unknown provider, a custom
+    server address or a key set in Python is always let through.
+    """
+    provider, slash, _ = model.partition("/")
+    if not slash:
+        provider = ("openai" if model.startswith("gpt-")
+                    else "anthropic" if model.startswith("claude-") else "")
+    provider = provider.lower()
+    if provider not in PROVIDER_KEYS:
+        return
+    keys, bases = PROVIDER_KEYS[provider]
+    if any(request.get(name) for name in ("api_key", "api_base", "base_url")):
+        return
+    if any(os.environ.get(name) for name in (*keys, *bases)):
+        return
+    litellm = sys.modules.get("litellm")
+    if any(getattr(litellm, name, None) for name in ("api_key", "api_base", f"{provider}_key")):
+        return
+    if _dotenv_names() & {*keys, *bases}:
+        return
+    wanted = " or ".join(keys[:2] if provider != "anthropic" else keys[:1])
+    raise MissingAPIKey(
+        f"No API key for {model}. Set {wanted}. Without a paid key, set CONDORIUM_MODEL to a "
+        "local model (ollama/NAME, or openai/NAME with OPENAI_API_BASE), or run `panel demo`."
+    )
+
+
 def _completion(*, model: str, messages: list[dict], timeout: int, **kwargs: Any) -> str:
     """Single seam to the model provider."""
+    # the price list shipped with LiteLLM is enough: do not download it at start-up
+    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
     import litellm
 
     if model.startswith("nvidia_nim/"):
@@ -204,6 +267,9 @@ def _completion(*, model: str, messages: list[dict], timeout: int, **kwargs: Any
     if (usage := getattr(resp, "usage", None)) is not None:
         record_usage(getattr(usage, "prompt_tokens", 0), getattr(usage, "completion_tokens", 0))
     return resp.choices[0].message.content or ""
+
+
+_provider_completion = _completion
 
 
 def _is_transient(exc: Exception) -> bool:
@@ -322,6 +388,11 @@ def complete_text(
             f"No cached response for {model}. Set CONDORIUM_CACHE to a recorded cache, "
             "or unset CONDORIUM_OFFLINE and set NIM_API_KEY or NVIDIA_NIM_API_KEY for a live NIM run."
         )
+
+    budget = _budget.get()
+    spent = budget is not None and budget.limit is not None and budget.attempts >= budget.limit
+    if _completion is _provider_completion and not spent:  # nothing to send, no key needed
+        check_api_key(model, request)
 
     for attempt in range(attempts):
         _spend_call(model)

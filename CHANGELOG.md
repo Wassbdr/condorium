@@ -12,6 +12,7 @@
 - Add `panel rank` to order three or more proposals by comparing every pair, with cycles reported. The ranking is not measured.
 - Add `--max-calls` to `panel compare` and `panel rank`, and show the model calls and tokens of each comparison.
 - Install with one `uv tool install` command. The README covers your own proposals first, says when to use another tool, and moves the internals to `docs/how-it-works.md`.
+- Unknown evaluations, unreadable traces, missing files and settings that are not numbers give a one-line error instead of a Python traceback. Remove the `panel population` placeholder, which did nothing.
 - Mark an agent as revised when its score moves, whatever the model declares.
 - The GIF, MP4 and poster show one of the recorded runs.
 - `panel demo` replays two real recorded runs. The two hand-written examples moved to `panel demo --illustrative`. Only a trace with a `recorded` block is called recorded.

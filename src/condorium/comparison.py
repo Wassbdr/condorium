@@ -155,7 +155,7 @@ def item_from_value(value: object, label: str) -> Item:
     entry = _mapping(value, {"title", "text"}, field)
     text = entry["text"]
     if not isinstance(text, str) or not text.strip():
-        raise ValueError(f"{field}.text must be non-empty text")
+        raise ValueError(f"{field} is empty: give it some text.")
     return {"title": _line(entry["title"], f"{field}.title"), "text": text}
 
 

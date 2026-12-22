@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import shlex
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from . import ranking
 from .comparison import (
     Item,
     Rubric,
@@ -18,6 +20,8 @@ from .comparison import (
     format_comparison,
     item_from_value,
 )
+from .config import SETTINGS
+from .llm import call_budget, usage_meter
 
 
 def _read_text(path: Path, label: str) -> str:
@@ -65,19 +69,28 @@ def _batch_pairs(path: Path) -> list[tuple[str | None, Item, Item]]:
     return pairs
 
 
+MaxCalls = Annotated[int | None, typer.Option(
+    "--max-calls", min=1, help="Stop before sending more model calls than this (retries count).")]
+
+
 def compare_command(
     a: Annotated[str | None, typer.Argument(help="Proposal A: a file path or inline text.")] = None,
     b: Annotated[str | None, typer.Argument(help="Proposal B: a file path or inline text.")] = None,
+    others: Annotated[list[str] | None, typer.Argument(hidden=True)] = None,
     rubric: Annotated[Path | None, typer.Option(help="YAML or JSON rubric; defaults to proposal.")] = None,
     model: Annotated[str | None, typer.Option(help="LiteLLM model ID.")] = None,
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON (JSON Lines in batch).")] = False,
     batch: Annotated[Path | None, typer.Option(help="JSON Lines file with a and b items per line.")] = None,
     text: Annotated[bool, typer.Option("--text", help="Treat both arguments as literal text.")] = False,
     brief: Annotated[str, typer.Option(help="Shared problem or constraints as text.")] = "",
+    max_calls: MaxCalls = None,
 ) -> None:
     """Compare two proposals against a rubric, or evaluate a batch of pairs."""
     selected_model = comparison_model(model)
     try:
+        if others:
+            given = " ".join(shlex.quote(value) for value in (a, b, *others) if value is not None)
+            raise ValueError(f"compare takes two proposals. To rank more, run: panel rank {given}")
         if batch is not None:
             if a is not None or b is not None or text:
                 raise ValueError("Use --batch without item arguments or --text.")
@@ -87,21 +100,93 @@ def compare_command(
                 raise ValueError("Supply two item arguments or use --batch PAIRS.jsonl.")
             pairs = [(None, _argument(a, "A", literal=text), _argument(b, "B", literal=text))]
         criteria = Rubric.default() if rubric is None else Rubric.load(rubric)
-        for index, (pair_id, first, second) in enumerate(pairs, 1):
-            result = compare(first, second, criteria, model=selected_model, brief=brief)
-            if json_output:
-                data = asdict(result)
-                data["debated"] = bool(result.debate)
-                if batch is not None:
-                    data["id"] = pair_id if pair_id is not None else str(index)
-                typer.echo(json.dumps(data, ensure_ascii=False))
-            else:
-                if batch is not None:
-                    typer.echo(f"\nPair {pair_id if pair_id is not None else index}")
-                typer.echo(format_comparison(result))
+        with call_budget(max_calls):
+            for index, (pair_id, first, second) in enumerate(pairs, 1):
+                result = compare(first, second, criteria, model=selected_model, brief=brief)
+                if json_output:
+                    data = asdict(result)
+                    data["debated"] = bool(result.debate)
+                    if batch is not None:
+                        data["id"] = pair_id if pair_id is not None else str(index)
+                    typer.echo(json.dumps(data, ensure_ascii=False))
+                else:
+                    if batch is not None:
+                        typer.echo(f"\nPair {pair_id if pair_id is not None else index}")
+                    typer.echo(format_comparison(result))
     except Exception as exc:
         error = comparison_error(exc, selected_model)
         if error is None:
             raise
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(1) from None
+
+
+def _ranked_items(values: list[str], *, literal: bool) -> list[Item]:
+    if len(values) < 2:
+        raise ValueError("Supply at least two proposals to rank.")
+    items = [_argument(value, str(number), literal=literal)
+             for number, value in enumerate(values, 1)]
+    titles = [item["title"] for item in items]
+    for number, (value, item) in enumerate(zip(values, items)):
+        if titles.count(titles[number]) > 1:  # same file name in two folders
+            item["title"] = str(Path(value).with_suffix(""))
+    for number, item in enumerate(items):
+        for other in items[:number]:
+            if item["text"].split() == other["text"].split():
+                raise ValueError(f"{other['title']} and {item['title']} have the same text. "
+                                 "Remove one.")
+            if item["title"] == other["title"]:
+                raise ValueError(f"Two proposals are named {item['title']}. Give each file once.")
+    return items
+
+
+def rank_command(
+    proposals: Annotated[list[str], typer.Argument(help="Three or more file paths or texts.")],
+    rubric: Annotated[Path | None, typer.Option(help="YAML or JSON rubric; defaults to proposal.")] = None,
+    model: Annotated[str | None, typer.Option(help="LiteLLM model ID.")] = None,
+    json_output: Annotated[bool, typer.Option("--json", help="Emit one JSON object.")] = False,
+    text: Annotated[bool, typer.Option("--text", help="Treat the arguments as literal text.")] = False,
+    brief: Annotated[str, typer.Option(help="Shared problem or constraints as text.")] = "",
+    max_calls: MaxCalls = None,
+) -> None:
+    """Rank proposals: compare every pair; a win is 1 point, a tie 0.5. Not measured."""
+    selected_model = comparison_model(model)
+    duels: list[ranking.Duel] = []
+    try:
+        items = _ranked_items(proposals, literal=text)
+        criteria = Rubric.default() if rubric is None else Rubric.load(rubric)
+    except ValueError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1) from None
+    names = [item["title"] for item in items]
+    planned = len(items) * (len(items) - 1) // 2
+    needed = ranking.max_calls_needed(items, brief)
+    cap = f" This run stops at {max_calls} calls." if max_calls is not None else ""
+    typer.echo(f"{planned} duels, at most {needed} model calls. A call that fails for a "
+               f"passing reason is tried up to {SETTINGS.llm_retries} more times, on top.{cap}",
+               err=True)
+    error = None
+    with call_budget(max_calls) as budget, usage_meter(scoped=True) as usage:
+        try:
+            ranking.run_duels(items, criteria, duels, model=selected_model, brief=brief,
+                              progress=lambda message: typer.echo(message, err=True))
+        except KeyboardInterrupt:
+            error = "Interrupted."
+        except Exception as exc:
+            error = comparison_error(exc, selected_model)
+            if error is None:
+                raise
+    totals = {"calls_sent": budget.attempts, "cache_hits": usage.cache_hits,
+              "tokens": usage.total_tokens, "tokens_estimated": usage.estimated}
+    if duels or error is None:
+        if json_output:
+            data = ranking.report(names, duels, planned)
+            typer.echo(json.dumps({**data, "usage": totals}, ensure_ascii=False))
+        else:
+            estimated = " (partly estimated)" if usage.estimated else ""
+            typer.echo(ranking.format_ranking(names, duels, planned))
+            typer.echo(f"Calls sent: {budget.attempts}, replayed from cache: {usage.cache_hits}, "
+                       f"tokens: {usage.total_tokens:,}{estimated}")
+    if error is not None:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(1)

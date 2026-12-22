@@ -16,7 +16,7 @@ from .bench.pairset import Rubric as ProtocolRubric
 from .compare import MODEL, TEMPERATURE, Comparison, Evidence, Review, Violation, Winner
 from .compare import compare as _compare
 from .config import BUNDLED_DIR, SETTINGS
-from .llm import MissingAPIKey, OfflineCacheMiss, is_rate_limit
+from .llm import CallBudgetExceeded, MissingAPIKey, OfflineCacheMiss, is_rate_limit
 
 __all__ = ["Comparison", "Criterion", "Evidence", "Item", "Review", "Rubric", "Violation",
            "Winner", "compare"]
@@ -159,6 +159,9 @@ def comparison_error(exc: Exception, model: str) -> str | None:
     if isinstance(exc, OfflineCacheMiss):
         return (f"Offline cache miss for {model}. Set CONDORIUM_CACHE to a directory with a "
                 f"matching response, or unset CONDORIUM_OFFLINE and set {_provider_key(model)}.")
+    if isinstance(exc, CallBudgetExceeded):
+        return (f"{exc}. Set a higher limit to continue; with CONDORIUM_CACHE set, finished "
+                "calls are not sent again.")
     if isinstance(exc, (ValueError, MissingAPIKey)):
         return str(exc)
     kind = type(exc).__name__
@@ -203,4 +206,8 @@ def format_comparison(result: Comparison) -> str:
                     lines.append(f'    Proposal {violation.proposal.upper()} violation: '
                                  f'"{violation.requirement_quote}" vs "{violation.proposal_quote}" '
                                  f'({violation.reason})')
+    usage = result.usage
+    estimated = " (estimated)" if usage.get("estimated") else ""
+    lines.extend(("", f"Model calls: {usage.get('calls', 0)}, tokens: "
+                      f"{usage.get('total_tokens', 0):,}{estimated}"))
     return "\n".join(lines)

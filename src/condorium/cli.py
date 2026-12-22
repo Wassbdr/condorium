@@ -13,7 +13,7 @@ from rich.prompt import Confirm, IntPrompt, Prompt
 
 from . import __version__
 from .analytics import traces
-from .compare_cli import compare_command
+from .compare_cli import compare_command, rank_command
 from .comparison import comparison_error
 from .config import SETTINGS
 from .display import console, show_evaluation, show_prefilter, show_ranking
@@ -23,6 +23,7 @@ app = typer.Typer(help="A calibrated idea committee: no flattery, no lazy reject
 bench_app = typer.Typer(invoke_without_command=True)
 app.add_typer(bench_app, name="bench")
 app.command("compare")(compare_command)
+app.command("rank")(rank_command)
 
 
 def _print_version(value: bool):

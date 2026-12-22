@@ -173,19 +173,19 @@ def tournament(
 @app.command()
 def demo(
     traces_: Optional[list[Path]] = typer.Argument(None, metavar="[TRACE.json]...",
-                                                    help="Recorded traces (default: bundled)"),
+                                                    help="Trace files (default: bundled examples)"),
     pause: float = typer.Option(0.0, help="Seconds between deliberation steps"),
 ):
-    """Replay recorded evaluations step by step (offline, no API key needed)."""
+    """Step through example or saved traces (offline, no API key needed)."""
     from .display import show_deliberation
 
     fixtures = traces_ or sorted(SETTINGS.demo_dir.glob("*.json"))
     if not fixtures:
-        console.print(f"[red]no recorded traces found in {SETTINGS.demo_dir}[/red]")
+        console.print(f"[red]no traces found in {SETTINGS.demo_dir}[/red]")
         raise typer.Exit(1)
     for f in fixtures:
         show_deliberation(json.loads(f.read_text(encoding="utf-8")), pause=pause, source=f.name)
-    console.print(f"\n[bold]Replayed {len(fixtures)} recorded run(s)[/bold]: no model was "
+    console.print(f"\n[bold]Showed {len(fixtures)} trace(s)[/bold]: no model was "
                   "called. Set an API key (any LiteLLM provider) for live evaluations.")
 
 
@@ -256,7 +256,7 @@ def dashboard():
 @app.command()
 def ui(port: int = typer.Option(7860, help="Port"),
        share: bool = typer.Option(False, help="Public Gradio link")):
-    """Web UI: live deliberation, or replay of a recorded run (no key)."""
+    """Web UI: live deliberation, comparison, or example traces (no key)."""
     try:
         from .ui import build_app
 

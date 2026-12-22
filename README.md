@@ -9,7 +9,9 @@ It does two things:
 
 Measured result: on 44 pairs of proposals with a known better one (30 written for this repository, 14 built from accepted and rejected papers of the ICLR conference), the committee scored 79% accuracy. The best of the four other methods tested scored 63%. [Details and limits](#held-out-benchmark-frozen-committee-v4).
 
-![Replay of a recorded run: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
+![Illustrative example written by hand: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
+
+*The animation is an illustrative example written by hand, not a model run. It goes through the real display code, which recomputes the believer cap limit; every score and sentence comes from the example file.*
 
 ## Quickstart
 
@@ -24,11 +26,11 @@ Then:
 ```bash
 git clone https://github.com/Wassbdr/condorium && cd condorium
 uv venv -p 3.11 && uv pip install -e ".[ui]"
-.venv/bin/panel demo        # offline replay of two recorded runs, no API key required
-.venv/bin/panel ui          # local web app on http://localhost:7860 (Replay, Live, Compare); Ctrl+C to stop
+.venv/bin/panel demo        # two hand-written example deliberations, no API key required
+.venv/bin/panel ui          # local web app on http://localhost:7860 (Examples, Live, Compare); Ctrl+C to stop
 ```
 
-The demo and the Replay tab need no API key. The web app can take about 30 seconds to start the first time.
+The demo and the Examples tab need no API key and call no model. The web app can take about 30 seconds to start the first time.
 
 ## Held-out benchmark: frozen committee v4
 
@@ -76,9 +78,11 @@ Implemented in [`evaluation.py::_normalize`](src/condorium/graph/evaluation.py),
 | Averaging away the real trade-off | No code **averages** the scores. The synthesis prompt asks for explicit disagreements, and code starts a 2-agent, 1-round debate when one has a score gap `>= 3` or is flagged critical |
 | Fabricated proposal quotes in `compare` | Quotes and numeric requirement violations are checked against source text; ungrounded claims are dropped |
 
-## Recorded walkthrough (`panel demo`)
+## Example walkthrough (`panel demo`)
 
-From [`01-transit-copilot.json`](fixtures/demo/01-transit-copilot.json): *Transit Copilot*, a phone app watching live city bus/tram feeds to reroute commuters before official delay alerts.
+This is an illustration of the output format and of the rules, written by hand. It is not evidence of what a model would answer.
+
+From the example file [`01-transit-copilot.json`](fixtures/demo/01-transit-copilot.json): *Transit Copilot*, a phone app watching live city bus/tram feeds to reroute commuters before official delay alerts.
 
 1. **Round 1 (blind):** judge `7`, believer `8`, scientist_eval `6`, skeptic `5`, investor `6`, strategist `7`, jury `7`.
 2. **Believer cap:** `median(others' blind scores) + 3 = 9.5`; round-2 score `7` stays within the cap.
@@ -111,7 +115,7 @@ The [LangGraph](https://langchain-ai.github.io/langgraph/) `StateGraph` (`Cohort
 - **Lexical anti-leak filter:** explicit prize mentions are stripped, whereas paraphrased victory clues survive (documented by a strict `xfail` test in `tests/test_bench_antileak.py`).
 - **Reproducing the numbers:** no model responses are published. ICLR paper texts are not redistributed either, to respect upstream licensing; they are fetched on demand ([how](benchmarks/data/README.md)).
 - **Jury on papers:** the multi-LLM jury slightly leads `v4` on the 14 ICLR pairs (`82%` vs `79%`, overlapping intervals).
-- **Replay demo:** `showcase/demo.gif` replays recorded fixture runs; use `panel ui` (Live/Compare tabs) or `panel compare` / `panel eval` for live inference.
+- **The demo is not a model run:** `panel demo` and `showcase/demo.gif` show hand-written example traces. A trace recorded with `scripts/record_trace.py` carries a `recorded` block and is labelled as such. Use `panel ui` (Live/Compare tabs) or `panel compare` / `panel eval` for live inference.
 
 ## Contributing & license
 

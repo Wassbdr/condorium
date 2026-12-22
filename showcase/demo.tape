@@ -1,4 +1,5 @@
-# Replays one recorded deliberation (no API key, no LLM call).
+# Steps through one trace file (no API key, no LLM call). The bundled one is an
+# illustrative example written by hand.
 # Rendered by showcase/make_showcase.sh; do not edit outputs by hand.
 Output showcase/demo.gif
 Output showcase/demo.mp4

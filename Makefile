@@ -24,10 +24,10 @@ lint: ## Check source, tests, scripts and examples with Ruff
 typecheck: ## Check Python types with mypy
 	$(VENV)/bin/mypy src/condorium
 
-demo: ## Replay the recorded evaluations offline
+demo: ## Show the illustrative example traces offline
 	CONDORIUM_OFFLINE=1 $(PANEL) demo
 
-showcase: ## Rebuild the showcase from recorded runs
+showcase: ## Rebuild the showcase from an example trace
 	CONDORIUM_OFFLINE=1 LIVE=0 bash showcase/make_showcase.sh
 
 bench: ## Run the pairwise benchmark on the test split

@@ -1,4 +1,4 @@
-"""poster.png (1280x720): each agent's score per round for the replayed run,
+"""poster.png (1280x720): each agent's score per round for one trace,
 the believer cap, the verdict, and the held-out pairwise headline.
 
 usage: python showcase/poster.py TRACE.json [test.json] OUT.png
@@ -16,7 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from condorium.bench.pairwise_metrics import metrics  # noqa: E402
-from condorium.display import believer_cap  # noqa: E402
+from condorium.display import believer_cap, trace_label  # noqa: E402
 
 ORDER = ("judge", "believer", "scientist_eval", "skeptic", "investor", "strategist", "jury")
 BG, FG, DIM = "#0f172a", "#e2e8f0", "#94a3b8"
@@ -31,7 +31,8 @@ def main(trace: Path, results: Path | None, out: Path) -> None:
 
     fig.text(0.04, 0.93, "Condorium: a committee that checks its evidence",
              color=FG, fontsize=22, weight="bold")
-    fig.text(0.04, 0.885, "REPLAY OF A RECORDED RUN", color="#0f172a", fontsize=11,
+    label = trace_label(rec)[0]
+    fig.text(0.04, 0.885, label, color="#0f172a", fontsize=11,
              weight="bold", bbox={"facecolor": "#facc15", "edgecolor": "none", "pad": 3})
     fig.text(0.245, 0.885, f"“{rec['idea']['title']}”: every agent's score, blind round 1 "
              "vs round 2 after deliberation", color=DIM, fontsize=12)

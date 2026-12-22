@@ -1,4 +1,4 @@
-# docker build -t condorium . && docker run --rm -it condorium            -> offline replay
+# docker build -t condorium . && docker run --rm -it condorium            -> offline example
 # docker run --rm -p 7860:7860 condorium panel ui                          -> web UI
 # docker run --rm -e CONDORIUM_MODEL=... -e <PROVIDER>_API_KEY=... condorium panel eval "..."
 FROM python:3.11-slim

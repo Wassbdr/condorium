@@ -14,6 +14,7 @@ from rich.prompt import Confirm, IntPrompt, Prompt
 from . import __version__
 from .analytics import traces
 from .compare_cli import compare_command
+from .comparison import comparison_error
 from .config import SETTINGS
 from .display import console, show_evaluation, show_prefilter, show_ranking
 
@@ -74,10 +75,18 @@ def _run_graph(initial: dict, thread_id: str) -> dict:
 
     graph = compile_main_graph(initial.get("lang"), checkpointer=get_checkpointer())
     config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 120}
-    result = graph.invoke(initial, config)
-    while result.get("__interrupt__"):
-        answer = _answer_interrupt(result["__interrupt__"][0].value or {})
-        result = graph.invoke(Command(resume=answer), config)
+    try:
+        result = graph.invoke(initial, config)
+        while result.get("__interrupt__"):
+            answer = _answer_interrupt(result["__interrupt__"][0].value or {})
+            result = graph.invoke(Command(resume=answer), config)
+    except Exception as exc:
+        # provider and key problems get one line; anything else keeps its traceback
+        message = None if isinstance(exc, ValueError) else comparison_error(exc, SETTINGS.model)
+        if message is None:
+            raise
+        typer.echo(f"Error: {message}", err=True)
+        raise typer.Exit(1) from None
     return result
 
 
@@ -255,6 +264,8 @@ def dashboard():
 
 @app.command()
 def ui(port: int = typer.Option(7860, help="Port"),
+       host: str = typer.Option("127.0.0.1", "--host", envvar="CONDORIUM_UI_HOST",
+                                help="Address to listen on; 0.0.0.0 exposes it to your network"),
        share: bool = typer.Option(False, help="Public Gradio link")):
     """Web UI: live deliberation, comparison, or example traces (no key)."""
     try:
@@ -264,7 +275,7 @@ def ui(port: int = typer.Option(7860, help="Port"),
     except ImportError:
         console.print('[red]install the UI extra: pip install "condorium[ui]"[/red]')
         raise typer.Exit(1) from None
-    app_.queue().launch(server_name="0.0.0.0", server_port=port, share=share)
+    app_.queue().launch(server_name=host, server_port=port, share=share)
 
 
 @app.command()

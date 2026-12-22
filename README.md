@@ -114,10 +114,12 @@ Models are called through [LiteLLM](https://docs.litellm.ai/docs/providers), so 
 source .venv/bin/activate
 panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml
 panel eval "an app that ..." --mode hackathon --constraints "24h, team of 3"
-panel tournament --sources hackathon,scientist,historian --context ctx.md --top 3
+panel tournament --sources hackathon,scientist,historian --theme "civic tech" --top 3
 panel show <id>        # terminal replay       panel report <id>   # standalone HTML
 panel coach            # proposes auditable prompt diffs (>= 3 concordant error cases) for human approval
 ```
+
+`panel tournament` also accepts `--context FILE`, a text file of your own with the theme or the rules of the event.
 
 Before the committee, a first group of agents (the cohort) can write the ideas to judge: `panel generate` and `panel tournament`. One of them works from real arXiv and Semantic Scholar papers, and a graph of past hackathon winners that you ingest (empty on a fresh clone) gives the judges reference points.
 

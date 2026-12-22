@@ -24,3 +24,7 @@ def test_version_is_the_same_everywhere():
     assert f"{__version__}" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     result = CliRunner().invoke(app, ["--version"])
     assert result.exit_code == 0 and result.output == f"condorium {__version__}\n"
+
+
+def test_docker_web_ui_stays_reachable():
+    assert "ENV CONDORIUM_UI_HOST=0.0.0.0" in (ROOT / "Dockerfile").read_text(encoding="utf-8")

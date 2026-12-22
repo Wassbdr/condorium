@@ -16,5 +16,7 @@ jobs:
       - uses: astral-sh/setup-uv@v4
       - name: Install
         run: make install PYTHON="${{ matrix.python-version }}"
-      - name: Lint, typecheck, test, and replay the demo offline
+      - name: Install the web UI extra
+        run: uv pip install --python .venv/bin/python -e ".[dev,ui]"
+      - name: Lint, typecheck, test, and run the demo offline
         run: make -k lint typecheck test demo

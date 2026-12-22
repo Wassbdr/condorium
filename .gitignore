@@ -12,6 +12,8 @@ evaluations/*
 knowledge/checkpoints.sqlite
 *.sqlite
 .env
+# written by `panel record`
+/track_record.md
 uv.lock
 /benchmarks/data/.cache/
 /benchmarks/cache/

@@ -58,6 +58,25 @@ panel compare --batch pairs.jsonl --rubric examples/pilot-rubric.yaml --json
 The command emits one JSON object per pair in input order. Without
 `--json`, it prints the votes and evidence for each pair.
 
+## Rank three or more
+
+```sh
+panel rank one.md two.md three.md --rubric examples/pilot-rubric.yaml
+```
+
+Every pair is compared by the same committee. A win is 1 point, a tie 0.5.
+Equal points are shown as equal. If A beats B, B beats C and C beats A, the
+cycle is reported. You get each duel with its votes and the checked quotes.
+
+The number of duels grows fast: 3 proposals make 3 duels, 5 make 10, 10 make 45.
+Before starting, the command prints the number of duels and the largest number
+of model calls: 5 per duel, plus the reading of hard requirements. Retries of
+failed calls come on top. `--max-calls N` stops at N calls sent, keeps the
+finished duels and gives no ranking. With `CONDORIUM_CACHE` set, run the same
+command again to continue: finished calls are not sent twice.
+
+Only the comparison of two proposals has been benchmarked. This ranking has not.
+
 ## Use the Python API
 
 ```python

@@ -17,8 +17,8 @@
     "gif": "showcase/demo.gif",
     "mp4": "showcase/demo.mp4",
     "poster": "showcase/poster.png",
-    "kind": "illustrative",
-    "caption": "Illustrative example written by hand (01-transit-copilot.json), shown by the real display code: blind round-1 scores, the believer cap, round-2 revisions, and disagreements instead of an average. Not a model run."
+    "kind": "recorded",
+    "caption": "Replay of a recorded run (01-transit-copilot.json, nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b, 2026-12-22): blind round-1 scores, the believer cap, round 2, and disagreements instead of an average. No model is called during the replay."
   },
   "reproduce": [
     "uv venv -p 3.11 && uv pip install -e '.[dev]'",
@@ -57,7 +57,7 @@
     "Synthetic test pairs reuse the three flaw templates of the development pairs, which the committee prompts hint at; on ICLR pairs no difference is demonstrated.",
     "The lexical anti-leak cleaner strips explicit prize strings, whereas paraphrased victory clues survive (tracked as a strict xfail test).",
     "ICLR paper responses are fetched on demand rather than redistributed; the multi-LLM jury leads on the 14-pair ICLR point estimate (82% vs 79%, overlapping CIs).",
-    "The demo GIF shows a hand-written illustrative trace, not a model run; live runs require an LLM provider key or local Ollama endpoint."
+    "The demo GIF replays one recorded run. In the two recorded runs both verdicts are ITERATE, 10 of 11 round-2 scores are 5, and the believer cap never fires: only the tests show it."
   ],
   "role": "Sole developer. Designed and built the LangGraph multi-agent committee, code-enforced anti-sycophancy rules, pairwise comparison engine, benchmark harness and web UI.",
   "repo": "https://github.com/Wassbdr/condorium"

@@ -27,7 +27,7 @@ typecheck: ## Check Python types with mypy
 demo: ## Replay the two recorded runs offline
 	CONDORIUM_OFFLINE=1 $(PANEL) demo
 
-showcase: ## Rebuild the showcase from an example trace
+showcase: ## Rebuild the showcase from a recorded run
 	CONDORIUM_OFFLINE=1 LIVE=0 bash showcase/make_showcase.sh
 
 bench: ## Run the pairwise benchmark on the test split

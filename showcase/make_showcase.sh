@@ -9,7 +9,7 @@
 #   - optional, live bench only: NVIDIA_NIM_API_KEY (free tier) and LIVE=1
 #
 # Fixed seeds: the bench uses seeds 0,1,2 (pairs shuffle + provider seed); the
-# demo steps through a trace file, so the GIF/MP4/poster are deterministic.
+# demo replays a recorded trace file, so the GIF/MP4/poster need no model.
 #
 #   bash showcase/make_showcase.sh          # replay assets (GIF, MP4, poster)
 #   LIVE=1 bash showcase/make_showcase.sh   # also re-measure the bench live (<= 1,560 LLM calls, ~1.5 h)
@@ -28,7 +28,7 @@ uv pip install -q --python .venv/bin/python -e ".[dev,showcase]"
 export PATH="$PWD/.venv/bin:$PATH"
 
 pytest -q
-panel demo >/dev/null   # both bundled examples run offline
+panel demo >/dev/null   # both recorded runs replay offline
 
 if [ "${LIVE:-0}" = "1" ]; then
   : "${NVIDIA_NIM_API_KEY:?LIVE=1 needs NVIDIA_NIM_API_KEY}"
@@ -60,7 +60,7 @@ codec = probe("showcase/demo.mp4", ["-select_streams", "v:0", "-show_entries",
                                     "stream=codec_name", "-of", "csv=p=0"])
 assert dur <= 40 and codec == "h264", (dur, codec)
 manifest = json.load(open("showcase/showcase.json"))
-assert manifest["demo"]["kind"] == "illustrative"
+assert manifest["demo"]["kind"] == "recorded"
 print(f"showcase ok: MP4 {dur:.1f}s h264; GIF {gif_duration:.1f}s {gif.width}x{gif.height}, "
       f"{os.path.getsize('showcase/demo.gif'):,} bytes; poster 1280x720")
 PY

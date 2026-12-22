@@ -8,6 +8,7 @@
 - Freeze pairwise committee protocol v4: order proposals by content, validate quoted evidence, and derive numeric violations from typed requirements in the shared brief. Publish the complete held-out benchmark with bootstrap intervals and matched verdict-change rates.
 - Build a seeded evaluation set with synthetic proposals, ICLR pair identifiers, and held-out cases.
 - Add `panel --version`.
+- Add `CONDORIUM_LLM_TIMEOUT` for slow local models, and a tutorial section with a real local run without a paid key.
 - Add `panel rank` to order three or more proposals by comparing every pair, with cycles reported. The ranking is not measured.
 - Add `--max-calls` to `panel compare` and `panel rank`, and show the model calls and tokens of each comparison.
 - `panel demo` replays two real recorded runs. The two hand-written examples moved to `panel demo --illustrative`. Only a trace with a `recorded` block is called recorded.

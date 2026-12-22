@@ -43,7 +43,9 @@ class Settings:
     model: str = field(default_factory=lambda: os.environ.get("CONDORIUM_MODEL", DEFAULT_MODEL))
     lang: str = field(default_factory=lambda: os.environ.get("CONDORIUM_LANG", "en"))
     root: Path = field(default_factory=_repo_root)
-    llm_timeout: int = 90
+    # seconds per model call; raise it for a slow local model
+    llm_timeout: int = field(
+        default_factory=lambda: int(os.environ.get("CONDORIUM_LLM_TIMEOUT", "90")))
     research_timeout: int = 240  # scientist round-1 (papers + web)
     llm_retries: int = field(
         default_factory=lambda: int(os.environ.get("CONDORIUM_LLM_RETRIES", "2")))

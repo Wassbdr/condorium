@@ -7,6 +7,9 @@
 - Run the pairwise benchmark against a single judge, a jury, and ChatEval. The report includes accuracy, position, verbosity, tone, and token usage.
 - Freeze pairwise committee protocol v4: order proposals by content, validate quoted evidence, and derive numeric violations from typed requirements in the shared brief. Publish the complete held-out benchmark with bootstrap intervals and matched verdict-change rates.
 - Build a seeded evaluation set with synthetic proposals, ICLR pair identifiers, and held-out cases.
+- Add `panel --version`.
+- Strip more victory clues in the anti-leak filter: medal wording, "our victory", team rankings and non-dollar amounts.
+- Fix the Docker build, which failed on the missing benchmark rubrics.
 
 ## 0.1.0
 

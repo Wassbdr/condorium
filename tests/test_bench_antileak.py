@@ -72,3 +72,32 @@ def test_paraphrased_winning_clue_is_removed():
     clean = strip_victory_clues(FICTITIOUS_PROJECT.format(clue=clue))
     assert "top honour" not in clean
     assert "judges were so impressed" not in clean
+
+
+@pytest.mark.parametrize("clue, leaked", [
+    ("We took home the gold at CityHack.", "gold"),
+    ("The demo video shows our victory lap.", "victory"),
+    ("We placed second overall.", "second"),
+    ("Funded with €2,500 from a sponsor.", "2,500"),
+    ("The sponsor gave us £800.", "800"),
+    ("We received 5 000 € to continue.", "5 000"),
+    ("The team got 1500 EUR.", "1500"),
+])
+def test_more_victory_clues_are_removed(clue, leaked):
+    dirty = FICTITIOUS_PROJECT.format(clue=clue)
+    assert has_leak(dirty)
+    clean = strip_victory_clues(dirty)
+    assert leaked not in clean
+    assert "community gardens" in clean and "routing API" in clean
+
+
+@pytest.mark.parametrize("text", [
+    "Users bring home the groceries without plastic bags.",
+    "The app tracks gold and silver prices.",
+    "Search results are ranked first by distance.",
+    "Our victor sensor measures soil moisture.",
+    "It supports 12 European languages and 3 EUROCONTROL feeds.",
+])
+def test_ordinary_descriptions_are_left_alone(text):
+    assert not has_leak(text)
+    assert strip_victory_clues(text) == text.rstrip(".")

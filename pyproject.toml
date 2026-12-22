@@ -56,11 +56,12 @@ exclude = ["/benchmarks/cache", "/benchmarks/results", "/benchmarks/results.md"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/condorium"]
 
-# prompts + demo traces ship inside the wheel so `pip install` / `uvx` work
+# prompts + example traces ship inside the wheel so `pip install` / `uvx` work
 # outside a source checkout (see config.BUNDLED_DIR)
 [tool.hatch.build.targets.wheel.force-include]
 "agents" = "condorium/_data/agents"
 "fixtures/demo" = "condorium/_data/fixtures/demo"
+"fixtures/illustrative" = "condorium/_data/fixtures/illustrative"
 "benchmarks/rubrics" = "condorium/_data/rubrics"
 
 [tool.pytest.ini_options]

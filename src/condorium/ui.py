@@ -1,7 +1,8 @@
 """Small web UI: watch the committee deliberate, live or from a trace file.
 
 `panel ui` (needs the `ui` extra). Live mode streams LangGraph node updates
-as they land; the examples tab steps through a trace file and needs no API key.
+as they land; the examples tab steps through a trace file (a recorded run or a
+hand-written example) and needs no API key.
 """
 
 from __future__ import annotations
@@ -20,7 +21,13 @@ from .comparison import (
     format_comparison,
 )
 from .config import SETTINGS
-from .display import believer_cap, format_score, trace_label
+from .display import (
+    believer_cap,
+    debate_result,
+    disagreement_note,
+    format_score,
+    trace_label,
+)
 
 LIVE_NOTE = "> **Live run**: every opinion below is being generated now by `{model}`."
 ORDER = ("judge", "believer", "scientist_eval", "skeptic", "investor", "strategist", "jury")
@@ -58,11 +65,10 @@ def render(record: dict, note: str, status: str = "") -> str:
                 "", "*No average is computed: disagreements are shown instead.*"]
         for d in syn.get("disagreements") or []:
             crit = ": **critical**" if d.get("critical") else ""
-            out.append(f"- **{d.get('topic', '')}** (gap {d.get('gap', '?')}: "
-                       f"{', '.join(d.get('agents', []))}){crit}: {d.get('positions', '')}")
-        if syn.get("debate_outcome"):
-            out.append(f"\n**Targeted debate:** {syn['debate_outcome']}: "
-                       f"{syn.get('debate_conclusion', '')}")
+            out.append(f"- **{d.get('topic', '')}** ({', '.join(d.get('agents', []))}: "
+                       f"{disagreement_note(record, d)}){crit}: {d.get('positions', '')}")
+        if debate := debate_result(record):
+            out.append(f"\n**Targeted debate:** {debate}")
         out += ["", f"**Next action:** {syn.get('action', '')}"]
     return "\n".join(out)
 
@@ -73,7 +79,11 @@ def trace_note(record: dict) -> str:
 
 
 def demo_traces() -> dict[str, Path]:
-    return {p.stem: p for p in sorted(SETTINGS.demo_dir.glob("*.json"))}
+    """Recorded runs first, then the hand-written examples, told apart by name."""
+    recorded = {p.stem: p for p in sorted(SETTINGS.demo_dir.glob("*.json"))}
+    examples = {f"{p.stem} (illustrative)": p
+                for p in sorted(SETTINGS.illustrative_dir.glob("*.json"))}
+    return {**recorded, **examples}
 
 
 def replay(trace: Path, pause: float = 0.6) -> Iterator[str]:
@@ -89,6 +99,7 @@ def replay(trace: Path, pause: float = 0.6) -> Iterator[str]:
             yield render(rec, note, f"{stage.replace('round', 'round ')}: {name}")
     time.sleep(pause)
     rec["synthesis"] = full.get("synthesis") or {}
+    rec["debate"] = full.get("debate") or {}
     yield render(rec, note, "end of trace")
 
 

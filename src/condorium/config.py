@@ -11,7 +11,7 @@ DEFAULT_MODEL = "anthropic/claude-sonnet-4-6"
 COMMITTEE_GENERAL = ["judge", "believer", "scientist_eval", "skeptic", "investor", "strategist"]
 COMMITTEE_HACKATHON = COMMITTEE_GENERAL + ["jury"]
 
-# Prompts and demo traces bundled in the wheel (pyproject force-include):
+# Prompts and example traces bundled in the wheel (pyproject force-include):
 # used when the working root has none, e.g. after `pip install` / `uvx`.
 BUNDLED_DIR = Path(__file__).resolve().parent / "_data"
 
@@ -60,8 +60,17 @@ class Settings:
 
     @property
     def demo_dir(self) -> Path:
-        candidates = (self.root / "fixtures" / "demo", BUNDLED_DIR / "fixtures" / "demo",
-                      Path(__file__).resolve().parents[2] / "fixtures" / "demo")
+        """Traces of real runs."""
+        return self._fixtures("demo")
+
+    @property
+    def illustrative_dir(self) -> Path:
+        """Examples written by hand, never presented as model output."""
+        return self._fixtures("illustrative")
+
+    def _fixtures(self, name: str) -> Path:
+        candidates = (self.root / "fixtures" / name, BUNDLED_DIR / "fixtures" / name,
+                      Path(__file__).resolve().parents[2] / "fixtures" / name)
         return next((c for c in candidates if c.is_dir()), candidates[0])
 
     @property

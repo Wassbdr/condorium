@@ -1,45 +1,384 @@
 {
-  "eval_id": "demo-plant-doctor",
+  "eval_id": "recorded-02-plant-doctor",
   "idea": {
-    "id": "demo-2",
+    "id": "02-plant-doctor",
     "title": "Plant Doctor AI",
     "text": "My revolutionary app: point your camera at any houseplant and an AI tells you what's wrong and how to fix it. Everyone has plants, everyone will download this!",
-    "provenance": "demo"
+    "provenance": "user"
   },
   "mode": "general",
   "constraints": "",
   "intake": {
-    "restatement": "A camera app that diagnoses houseplant problems and suggests remedies.",
+    "restatement": "A mobile application that uses computer vision to identify houseplant health issues from camera input and provides remediation instructions.",
     "implicit_assumptions": [
-      "visual symptoms are sufficient to diagnose most plant problems",
-      "existing plant-ID apps leave a diagnosis gap worth switching for",
-      "users will pay or return often enough to sustain the app"
+      "Camera imagery is sufficient to diagnose common houseplant ailments.",
+      "Users will act on AI-generated care instructions correctly.",
+      "There is sufficient market demand for plant diagnosis applications."
     ],
-    "open_question": "What does this diagnose that PictureThis and Planta already don't?"
+    "open_question": "How accurate is visual diagnosis compared to physical plant inspection or laboratory testing?"
   },
   "round1": {
-    "judge": {"score": 6, "criteria_scores": {"realism": 7, "complexity": 6, "dependencies": 6}, "verdict": "Fine-tuning a vision model on plant-disease datasets is a known path and public datasets exist. The hard part is not the model, it is being usefully better than the incumbents' diagnosis mode.", "strengths": ["public datasets (PlantVillage) exist", "known technical path"], "watchouts": ["incumbent apps already ship diagnosis features"], "proposed_tests": ["benchmark PictureThis on 20 sick plants and count its misses"], "viable_scope": "Diagnosis for the 10 most common houseplants and their 15 most common ailments, nothing else."},
-    "believer": {"score": 6, "criteria_scores": {"potential": 6, "differentiation": 4, "upside_scenario": 7}, "verdict": "As stated this is a generic template — 'an AI app that helps plant owners'. What's missing is a wedge: a care-reminder loop, a local-nursery tie-in, or a species niche the big apps ignore. Planta shows the category monetizes.", "strengths": ["proven category monetization"], "watchouts": ["no stated wedge versus incumbents"], "proposed_tests": ["pick one underserved niche (e.g. orchids) and check incumbent quality there"], "precedents": [{"name": "Planta", "why_comparable": "subscription plant-care app with strong retention in the same audience"}]},
-    "scientist_eval": {"score": null, "criteria_scores": {}, "verdict": "The idea makes no scientific claim — it is a consumer product question, not a research one. No penalty: absence of literature is not a flaw. My opinion is informational only.", "strengths": [], "watchouts": [], "proposed_tests": [], "scientific_verdict": "neutral", "references": []},
-    "skeptic": {"score": 4, "criteria_scores": {"assumptions": 4, "adoption": 4, "hidden_risk": 5}, "verdict": "PictureThis existing is a data point, not a verdict — the real problem is that the pitch contains no reason to switch. Visual-only diagnosis also has a ceiling: root rot looks like overwatering looks like underwatering.", "strengths": ["clear, testable market"], "watchouts": ["no switching trigger identified", "visual symptoms are ambiguous across common ailments", "'everyone has plants' is not a retention argument"], "proposed_tests": ["ask 10 plant owners what their current app failed to diagnose", "test 5 ambiguous symptom photos against a botanist's diagnosis", "check 30-day retention benchmarks for plant apps"]},
-    "investor": {"score": 5, "criteria_scores": {"market": 6, "monetization": 5, "timing": 4}, "verdict": "The category is real but consolidated; nothing changed recently that reopens it. Timing is the weak leg — this would have been a 2019 bet.", "strengths": ["willingness to pay proven by incumbents"], "watchouts": ["no 'why now'"], "proposed_tests": ["find one distribution channel the incumbents don't own"]},
-    "strategist": {"score": 5, "criteria_scores": {"angle": 4, "differentiation": 4, "sequencing": 6}, "verdict": "The angle 'all plants, all problems, everyone' is the default nobody questioned. A weekend team can copy the generic version because the generic version already exists — twice.", "strengths": ["clear first build step if narrowed"], "watchouts": ["broad-consumer angle is the crowded one"], "proposed_tests": ["validate one narrow audience with real pull"], "alternative_angle": "Go B2B: a diagnosis API for plant nurseries and garden centers to offer under their own brand — they have the customer trust and no AI team."}
+    "believer": {
+      "score": 5,
+      "criteria_scores": {
+        "potential": 5,
+        "differentiation": 4,
+        "upside_scenario": 6
+      },
+      "verdict": "The idea conflates broad market interest ('everyone has plants') with willingness to diagnose and treat plant ailments through a phone camera, leaving the actual user moment and behavioral trigger unspecified. Visual-only diagnosis will struggle with root-level issues, nutrient deficiencies, and pests hidden under leaves, so accuracy claims need empirical validation before any upside can materialize. Without a wedge—such as a proprietary dataset of labeled plant pathology images, a specific plant niche, or a direct pathway to buying treatments—the app risks being a generic camera wrapper with low retention.",
+      "strengths": [
+        "The core interaction is low friction: point camera, get diagnosis, matching mobile user behavior for quick visual queries."
+      ],
+      "watchouts": [
+        "Camera-only input cannot capture soil moisture, root health, or pests on leaf undersides, leading to false confidence in misdiagnoses."
+      ],
+      "proposed_tests": [
+        "Collect 1,000+ labeled images of common houseplant ailments with confirmed lab or expert diagnoses to benchmark model accuracy against visual-only baselines."
+      ],
+      "precedents": [
+        {
+          "name": "Planta",
+          "why_comparable": "A houseplant care app that combines plant identification, care schedules, and problem diagnosis, demonstrating consumer willingness to install plant-specific mobile tools."
+        }
+      ]
+    },
+    "investor": {
+      "score": 4,
+      "criteria_scores": {
+        "market": 5,
+        "monetization": 3,
+        "timing": 4
+      },
+      "verdict": "Houseplant ownership is broad but fragmentation and low willingness to pay make reachable buyers scarce. Camera-only diagnosis is insufficient for many ailments (root rot, pests hidden on leaf undersides, nutrient deficiencies), so accuracy claims rest on an untested assumption. Nothing about current AI, regulation, or consumer behavior creates a compelling 'why now' to justify investment.",
+      "strengths": [
+        "Computer vision model training for plant species and common visual symptoms is technically feasible today.",
+        "Large existing installed base of houseplant owners provides a potential top-of-funnel audience."
+      ],
+      "watchouts": [
+        "Many plant diseases and deficiencies require soil testing, root inspection, or magnification beyond phone camera capability.",
+        "Free alternatives (Reddit r/plantclinic, nursery staff, extension services) limit conversion to paid users.",
+        "Houseplant apps typically see low retention after an initial diagnostic event."
+      ],
+      "proposed_tests": [
+        "Collect a labeled dataset of houseplant images with clinician-confirmed diagnoses and measure camera-only diagnostic accuracy against lab testing.",
+        "Run a paid landing-page test measuring conversion and price sensitivity for a plant diagnosis subscription before building the full app.",
+        "Partner with a local nursery to compare app recommendations against in-person expert diagnosis on 100+ customer plants."
+      ]
+    },
+    "judge": {
+      "score": 5,
+      "criteria_scores": {
+        "realism": 5,
+        "complexity": 5,
+        "dependencies": 6
+      },
+      "verdict": "A camera-only diagnosis misses root-level and soil-borne issues, so accuracy will be inconsistent without lab or physical inspection. The app is technically buildable by a small team, but user trust depends on corrective advice that may be unsafe if the visual diagnosis is wrong.",
+      "strengths": [
+        "Simple mobile camera interface is easy to build and distribute.",
+        "Clear user flow: point camera, receive diagnosis, follow instructions."
+      ],
+      "watchouts": [
+        "Visual symptoms alone cannot distinguish nutrient deficiency from pests or root rot reliably.",
+        "Incorrect remediation advice could kill the plant or expose users to unsafe chemicals.",
+        "Plant species vary widely, requiring a large labeled training dataset for accurate identification and diagnosis."
+      ],
+      "proposed_tests": [
+        "Collect labeled images of common houseplants with confirmed diagnoses from nurseries or extension services to measure visual-only accuracy.",
+        "Run a pilot where users follow app recommendations and track plant survival over 4–8 weeks.",
+        "Benchmark the model against human horticulturists on the same image set to establish an accuracy baseline."
+      ],
+      "viable_scope": "A camera-based identification app that matches a houseplant to its species and provides general care guidelines (light, water, frequency), without claiming to diagnose specific diseases or deficiencies."
+    },
+    "scientist_eval": {
+      "score": null,
+      "criteria_scores": {
+        "source_strength": 4,
+        "fidelity": 4,
+        "exploitability": 5
+      },
+      "verdict": "The retrieved sources list existing Plant Doctor AI apps but contain no peer-reviewed papers validating diagnostic accuracy. Without evidence linking camera imagery to reliable houseplant disease diagnosis, the scientific claim is unsubstantiated.",
+      "strengths": [
+        "The concept maps directly onto available mobile camera hardware."
+      ],
+      "watchouts": [
+        "No retrieved source establishes that visual diagnosis alone is sufficient for common houseplant ailments."
+      ],
+      "proposed_tests": [
+        "Compare app predictions against laboratory-confirmed diagnoses for a sample of symptomatic houseplants."
+      ],
+      "scientific_verdict": "neutral",
+      "references": []
+    },
+    "skeptic": {
+      "score": 5,
+      "criteria_scores": {
+        "assumptions": 4,
+        "adoption": 6,
+        "hidden_risk": 5
+      },
+      "verdict": "A camera-only houseplant diagnostic app assumes visual symptoms are sufficient for reliable identification, yet root rot, nutrient deficiencies, and pests often look similar or require touch, smell, or soil testing to distinguish. Adoption is plausible given broad houseplant ownership, but retention depends on whether users trust AI advice enough to act on it rather than abandoning after an incorrect diagnosis. The main hidden risk is that users apply wrong treatments—such as overwatering to treat underwatering—which can kill the plant and erode trust faster than a manual diagnosis would.",
+      "strengths": [
+        "Camera input is low-friction and matches how people already inspect plants visually."
+      ],
+      "watchouts": [
+        "Visual symptoms overlap across different ailments, causing false positives that lead to harmful wrong treatments."
+      ],
+      "proposed_tests": [
+        "Show users photos of plants with root rot versus underwatering and ask whether they would change their watering schedule based on the app's recommendation."
+      ]
+    },
+    "strategist": {
+      "score": 5,
+      "criteria_scores": {
+        "angle": 4,
+        "differentiation": 3,
+        "sequencing": 5
+      },
+      "verdict": "The idea targets the default consumer mass market without a defensible wedge, making it trivially copyable by any team with access to pretrained vision models and plant databases. Relying solely on camera imagery for health diagnosis ignores soil, light, and moisture variables, so accuracy claims are untested and the first build risks overpromising on outcomes it cannot verify.",
+      "strengths": [
+        "The submission explicitly lists its implicit assumptions and open question, showing awareness of the core technical risk.",
+        "Computer vision plus remediation is a clear, bounded MVP scope that can be built quickly."
+      ],
+      "watchouts": [
+        "Competitors can replicate the core feature in a weekend using off-the-shelf models and public plant-disease datasets.",
+        "Misdiagnosis from images alone can kill plants and destroy trust before retention metrics matter.",
+        "Everyone having plants does not translate to willingness to pay or frequent app usage."
+      ],
+      "proposed_tests": [
+        "Collect a labeled dataset of houseplant images paired with expert diagnoses and measure top-1/ top-3 accuracy against physical inspection.",
+        "Run a concierge test: diagnose plants manually from user-submitted photos and care-context questionnaires to isolate which visual features actually predict remediation success.",
+        "Track whether users who follow AI instructions achieve plant recovery at rates statistically above a control group given generic care sheets."
+      ],
+      "alternative_angle": "Attack the same problem through B2B plant-shop and nursery inventory management: a staff-facing tool that scans stock to flag pests or nutrient issues before sale, where accuracy failures have direct revenue consequences and businesses have budget, rather than chasing casual consumers with low willingness to pay."
+    }
   },
   "round2": {
-    "judge": {"score": 6, "criteria_scores": {"realism": 7, "complexity": 6, "dependencies": 6}, "verdict": "Maintained: the build is real either way; the strategist's B2B angle actually simplifies my dependency picture (one integration partner instead of app-store acquisition).", "strengths": ["viable narrow scope exists"], "watchouts": ["don't build broad-consumer first"], "proposed_tests": ["nursery partner conversation before coding"], "revision": "maintained", "influenced_by": ["strategist"], "viable_scope": "Top-10 houseplants, top-15 ailments, or the nursery API pilot."},
-    "believer": {"score": 6, "criteria_scores": {"potential": 6, "differentiation": 5, "upside_scenario": 7}, "verdict": "Maintained at 6 — the B2B nursery angle is the version I believe in: Planta proved consumers pay, but nurseries paying for white-label diagnosis is the uncrowded upside.", "strengths": ["credible upside via B2B pivot"], "watchouts": ["consumer version stays generic"], "proposed_tests": ["three nursery interviews"], "revision": "maintained, but transferred my conviction to the B2B angle", "influenced_by": ["strategist"], "precedents": [{"name": "Planta", "why_comparable": "same audience, proven subscription economics"}]},
-    "scientist_eval": {"score": null, "criteria_scores": {}, "verdict": "Maintained: still no scientific claim to verify; neutral and informational.", "strengths": [], "watchouts": [], "proposed_tests": [], "revision": "maintained", "influenced_by": [], "scientific_verdict": "neutral", "references": []},
-    "skeptic": {"score": 5, "criteria_scores": {"assumptions": 5, "adoption": 5, "hidden_risk": 5}, "verdict": "Raised to 5: the B2B angle answers my switching-trigger objection (the nursery brings the users). The diagnosis-ambiguity ceiling remains and applies to both angles.", "strengths": ["B2B removes the acquisition problem"], "watchouts": ["visual diagnosis ambiguity is unsolved in both angles"], "proposed_tests": ["the 5-photo botanist comparison stays mandatory"], "revision": "raised 4 to 5: strategist's angle removes the adoption blocker", "influenced_by": ["strategist"]},
-    "investor": {"score": 6, "criteria_scores": {"market": 6, "monetization": 6, "timing": 5}, "verdict": "Raised to 6 on the B2B version only: nurseries have margin pressure and no tech, that is a real 'why now-ish'. Consumer version stays a 5.", "strengths": ["B2B willingness to pay plausible"], "watchouts": ["small deal sizes"], "proposed_tests": ["price test with three nurseries"], "revision": "raised 5 to 6 for the B2B angle", "influenced_by": ["strategist"]},
-    "strategist": {"score": 5, "criteria_scores": {"angle": 4, "differentiation": 4, "sequencing": 6}, "verdict": "Maintained on the idea as submitted: my score rates the pitched angle, and the pitched angle is the crowded default. The alternative is where the committee converged.", "strengths": ["committee aligned on the alternative"], "watchouts": ["as-pitched version stays weak"], "proposed_tests": ["kill the broad version explicitly"], "revision": "maintained", "influenced_by": [], "alternative_angle": "White-label diagnosis API for nurseries and garden centers."}
+    "believer": {
+      "score": 5,
+      "criteria_scores": {
+        "potential": 5,
+        "differentiation": 4,
+        "upside_scenario": 6
+      },
+      "verdict": "The idea remains a low-friction consumer diagnostic with a genuine top-of-funnel in houseplant ownership, but camera-only visual diagnosis cannot reliably separate root rot from underwatering or hidden pests, so upside depends on proving accuracy in a narrow, verifiable niche rather than promising 'any plant.' Without a proprietary dataset or B2B pathway such as nursery inventory scanning, it stays a replicable camera wrapper whose upside scenario caps out at moderate consumer engagement rather than breakout growth.",
+      "strengths": [
+        "Low-friction camera interaction matches existing mobile visual-query behavior, giving an easy entry point for casual plant owners."
+      ],
+      "watchouts": [
+        "Visual-only input misses soil moisture, root condition, and pests under leaves, creating false confidence and wrong treatments that can kill plants and destroy trust.",
+        "Free alternatives such as Reddit r/plantclinic and nursery staff, plus low willingness to pay and low retention after a single diagnostic event, limit monetization."
+      ],
+      "proposed_tests": [
+        "Run a concierge test: manually diagnose user-submitted photos paired with care-context questionnaires to isolate which visual features actually predict remediation success before automating."
+      ],
+      "precedents": [
+        {
+          "name": "Planta",
+          "why_comparable": "A houseplant care app combining identification, care schedules, and problem diagnosis, demonstrating consumer willingness to install plant-specific mobile tools."
+        }
+      ],
+      "revision": "maintained — score stays at 5 because other reviewers corroborated the same core limitations (visual-only accuracy, weak differentiation, low willingness to pay) and offered no new evidence of a defendable wedge or upside path.",
+      "influenced_by": [],
+      "cap_limit": 8.0
+    },
+    "investor": {
+      "score": 4,
+      "criteria_scores": {
+        "market": 5,
+        "monetization": 3,
+        "timing": 4
+      },
+      "verdict": "Houseplant ownership is broad but fragmentation and low willingness to pay make reachable buyers scarce. Camera-only diagnosis is insufficient for root rot, pests on leaf undersides, and nutrient deficiencies, so accuracy rests on an untested assumption. Nothing about current AI, regulation, or consumer behavior creates a compelling 'why now'—no new sensor capability, regulatory shift, or behavior change makes this moment urgent.",
+      "strengths": [
+        "Computer vision model training for plant species and common visual symptoms is technically feasible today.",
+        "Large existing installed base of houseplant owners provides a potential top-of-funnel audience."
+      ],
+      "watchouts": [
+        "Many plant diseases and deficiencies require soil testing, root inspection, or magnification beyond phone camera capability.",
+        "Free alternatives (Reddit r/plantclinic, nursery staff, extension services) limit conversion to paid users.",
+        "Houseplant apps typically see low retention after an initial diagnostic event."
+      ],
+      "proposed_tests": [
+        "Collect a labeled dataset of houseplant images with clinician-confirmed diagnoses and measure camera-only diagnostic accuracy against lab testing.",
+        "Run a paid landing-page test measuring conversion and price sensitivity for a plant diagnosis subscription before building the full app.",
+        "Partner with a local nursery to compare app recommendations against in-person expert diagnosis on 100+ customer plants."
+      ],
+      "revision": "maintained",
+      "influenced_by": []
+    },
+    "judge": {
+      "score": 5,
+      "criteria_scores": {
+        "realism": 5,
+        "complexity": 5,
+        "dependencies": 6
+      },
+      "verdict": "A small team can build a camera-based plant identification and general-care app within a few months, but reliable visual-only diagnosis of specific diseases and deficiencies is not feasible without soil, root, or physical inspection. The main risk is incorrect remediation advice that harms plants and erodes trust before retention can be established.",
+      "strengths": [
+        "Simple mobile camera interface is easy to build and distribute.",
+        "Clear user flow: point camera, receive diagnosis, follow instructions."
+      ],
+      "watchouts": [
+        "Visual symptoms alone cannot reliably distinguish nutrient deficiency from pests or root rot.",
+        "Incorrect remediation advice could kill the plant or expose users to unsafe chemicals.",
+        "Plant species vary widely, requiring a large labeled training dataset for accurate identification and diagnosis."
+      ],
+      "proposed_tests": [
+        "Collect labeled images of common houseplants with confirmed diagnoses from nurseries or extension services to measure visual-only accuracy.",
+        "Run a pilot where users follow app recommendations and track plant survival over 4–8 weeks.",
+        "Benchmark the model against human horticulturists on the same image set to establish an accuracy baseline."
+      ],
+      "viable_scope": "A camera-based identification app that matches a houseplant to its species and provides general care guidelines (light, water, frequency), without claiming to diagnose specific diseases or deficiencies.",
+      "revision": "maintained — my Round 1 assessment already accounts for the skeptic's concerns about visual overlap and harmful treatments, so no score change is warranted.",
+      "influenced_by": []
+    },
+    "scientist_eval": {
+      "score": null,
+      "criteria_scores": {
+        "source_strength": 4,
+        "fidelity": 4,
+        "exploitability": 5
+      },
+      "verdict": "The retrieved sources list existing Plant Doctor AI apps but contain no peer-reviewed papers validating diagnostic accuracy. Without evidence linking camera imagery to reliable houseplant disease diagnosis, the scientific claim is unsubstantiated.",
+      "strengths": [
+        "The concept maps directly onto available mobile camera hardware."
+      ],
+      "watchouts": [
+        "No retrieved source establishes that visual diagnosis alone is sufficient for common houseplant ailments."
+      ],
+      "proposed_tests": [
+        "Compare app predictions against laboratory-confirmed diagnoses for a sample of symptomatic houseplants."
+      ],
+      "scientific_verdict": "neutral",
+      "references": [],
+      "revision": "maintained — all round-1 reviewers treat accuracy as unverified, and none offer peer-reviewed evidence contradicting the neutral stance.",
+      "influenced_by": []
+    },
+    "skeptic": {
+      "score": 5,
+      "criteria_scores": {
+        "assumptions": 4,
+        "adoption": 6,
+        "hidden_risk": 5
+      },
+      "verdict": "The idea rests on the unverified assumption that phone-camera imagery alone can distinguish ailments with overlapping visual symptoms such as root rot versus underwatering. Adoption is plausible because houseplant ownership is broad, but retention depends on users trusting AI advice enough to act rather than abandoning after an incorrect diagnosis. The principal hidden risk is users applying harmful treatments—for example, overwatering to treat underwatering—which kills plants and destroys trust faster than a manual diagnosis would.",
+      "strengths": [
+        "Camera input is low-friction and aligns with how people already inspect plants visually.",
+        "The submission explicitly lists its implicit assumptions and open question, showing awareness of the core technical risk."
+      ],
+      "watchouts": [
+        "Visual symptoms overlap across different ailments, causing false positives that lead to harmful wrong treatments.",
+        "Camera-only input cannot capture soil moisture, root health, or pests hidden under leaves, producing false confidence in misdiagnoses."
+      ],
+      "proposed_tests": [
+        "Show users photos of plants with root rot versus underwatering and ask whether they would change their watering schedule based on the app's recommendation.",
+        "Collect a labeled dataset of houseplant images paired with expert diagnoses and measure top-1/top-3 accuracy against physical inspection."
+      ],
+      "revision": "maintained",
+      "influenced_by": []
+    },
+    "strategist": {
+      "score": 5,
+      "criteria_scores": {
+        "angle": 4,
+        "differentiation": 3,
+        "sequencing": 5
+      },
+      "verdict": "The mass-market consumer framing lacks a defensible wedge and is trivially copyable with off-the-shelf vision models. Camera-only diagnosis ignores soil, light, and moisture context, so accuracy claims are untested and the first build risks overpromising on outcomes it cannot verify.",
+      "strengths": [
+        "The submission explicitly lists its implicit assumptions and open question, showing awareness of the core technical risk.",
+        "Computer vision plus remediation is a clear, bounded MVP scope that can be built quickly."
+      ],
+      "watchouts": [
+        "Competitors can replicate the core feature in a weekend using off-the-shelf models and public plant-disease datasets.",
+        "Misdiagnosis from images alone can kill plants and destroy trust before retention metrics matter.",
+        "Everyone having plants does not translate to willingness to pay or frequent app usage."
+      ],
+      "proposed_tests": [
+        "Collect a labeled dataset of houseplant images paired with expert diagnoses and measure top-1/top-3 accuracy against physical inspection.",
+        "Run a concierge test: diagnose plants manually from user-submitted photos and care-context questionnaires to isolate which visual features actually predict remediation success.",
+        "Track whether users who follow AI instructions achieve plant recovery at rates statistically above a control group given generic care sheets."
+      ],
+      "revision": "maintained",
+      "influenced_by": [],
+      "alternative_angle": "Attack the same problem through B2B plant-shop and nursery inventory management: a staff-facing tool that scans stock to flag pests or nutrient issues before sale, where accuracy failures have direct revenue consequences and businesses have budget, rather than chasing casual consumers with low willingness to pay."
+    }
   },
   "synthesis": {
-    "consensus": "Buildable but undifferentiated as pitched; the committee independently converged on the same fix — narrow the audience or go B2B via nurseries. The scientist is neutral: no scientific claim involved.",
+    "consensus": "All committee members agree the camera interaction is low-friction and technically simple to build, but camera-only visual diagnosis cannot reliably distinguish ailments with overlapping symptoms such as root rot versus underwatering, making accuracy the central unproven risk.",
     "disagreements": [
-      {"topic": "is the consumer version worth building at all", "agents": ["believer", "strategist"], "positions": "believer: a niched consumer version can still win; strategist: the consumer angle is structurally the crowded default", "why_it_matters": "it decides which version gets built first", "gap": 1, "critical": false}
+      {
+        "topic": "Should the team pursue the consumer app directly or pivot to B2B first?",
+        "agents": [
+          "believer",
+          "strategist"
+        ],
+        "positions": "believer says maintain the consumer low-funnel approach with a narrow verifiable niche unless a proprietary dataset or B2B path emerges; strategist argues for attacking through B2B nursery inventory scanning where businesses have budget and accuracy failures have direct revenue consequences.",
+        "why_it_matters": "This determines whether the initial build targets casual users with low willingness to pay or business customers who can fund accuracy validation and provide a defendable wedge.",
+        "gap": 0,
+        "critical": true
+      },
+      {
+        "topic": "What is the minimum viable scope?",
+        "agents": [
+          "judge",
+          "strategist"
+        ],
+        "positions": "judge says ship a camera-based identification app that matches species and gives general care guidelines without claiming to diagnose specific diseases; strategist says even that bounded MVP risks overpromising on outcomes it cannot verify because accuracy claims are untested.",
+        "why_it_matters": "It defines whether the product launches as a safe reference tool or an active diagnostic, which directly affects liability, trust, and early user harm.",
+        "gap": 0,
+        "critical": true
+      },
+      {
+        "topic": "Can visual-only diagnosis ever be accurate enough to build on?",
+        "agents": [
+          "skeptic",
+          "investor"
+        ],
+        "positions": "skeptic says visual symptoms overlap across ailments and camera input cannot capture soil moisture, root health, or hidden pests, creating false confidence and harmful wrong treatments; investor says computer vision model training for plant species and common visual symptoms is technically feasible today, implying accuracy could be solved with enough labeled data.",
+        "why_it_matters": "If visual-only diagnosis is fundamentally insufficient, no amount of data or engineering fixes the core assumption, making the idea unbuildable as pitched.",
+        "gap": 0,
+        "critical": true
+      }
     ],
-    "verdict": "PIVOT",
-    "action": "Interview three plant nurseries this week about paying for white-label AI diagnosis before writing any code."
+    "verdict": "ITERATE",
+    "action": "Run a concierge test manually diagnosing user-submitted photos paired with care-context questionnaires to measure which visual features actually predict remediation success before automating any diagnosis.",
+    "debate_outcome": "resolved",
+    "debate_conclusion": "Both parties converged on a narrow consumer niche—such as Monstera leaf-spot diagnosis—as the data-collection wedge, with B2B nursery inventory scanning as a credible follow-on rather than a prerequisite."
   },
-  "debate": {}
+  "debate": {
+    "topic": "Should the team pursue the consumer app directly or pivot to B2B first?",
+    "agents": [
+      "believer",
+      "strategist"
+    ],
+    "responses": {
+      "believer": {
+        "response": "You're right that camera-only diagnosis lacks soil, light, and moisture context and that off-the-shelf vision models make a mass-market wrapper trivially copyable. I'll hold that the concept has value as a low-friction top-of-funnel in houseplant ownership, but I narrow the path: viability depends on proving accuracy in a narrow, verifiable niche—such as a specific plant family—rather than claiming 'any plant,' and a B2B nursery inventory pathway remains the strongest defensible route to breakout growth.",
+        "position_after": "narrowed",
+        "score_adjustment": 0
+      },
+      "strategist": {
+        "response": "You're right that camera-only visual diagnosis can't reliably distinguish root rot from underwatering or hidden pests, and I concede that 'any plant' positioning is overreach without verifiable accuracy data. However, I maintain that direct-to-consumer launch can work as the data-collection wedge itself if we narrow to one verifiable niche—such as Monstera leaf-spot diagnosis—using a small, labeled dataset and explicit uncertainty disclaimers. B2B nursery inventory scanning is a credible follow-on, but not a prerequisite; it still requires the same proprietary visual dataset we'd build in consumer first.",
+        "position_after": "narrowed",
+        "score_adjustment": 0
+      }
+    },
+    "update": {
+      "debate_outcome": "resolved",
+      "conclusion": "Both parties converged on a narrow consumer niche—such as Monstera leaf-spot diagnosis—as the data-collection wedge, with B2B nursery inventory scanning as a credible follow-on rather than a prerequisite.",
+      "verdict": "ITERATE",
+      "verdict_changed": false
+    }
+  },
+  "recorded": {
+    "model": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "seed": null,
+    "date_utc": "2026-12-22",
+    "calls": 17,
+    "prompt_tokens": 23824,
+    "completion_tokens": 4807,
+    "total_tokens": 28631,
+    "estimated": false
+  }
 }

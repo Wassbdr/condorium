@@ -8,7 +8,8 @@
 - Freeze pairwise committee protocol v4: order proposals by content, validate quoted evidence, and derive numeric violations from typed requirements in the shared brief. Publish the complete held-out benchmark with bootstrap intervals and matched verdict-change rates.
 - Build a seeded evaluation set with synthetic proposals, ICLR pair identifiers, and held-out cases.
 - Add `panel --version`.
-- Label the bundled demo traces as hand-written examples; only traces recorded by `scripts/record_trace.py` are called recorded.
+- `panel demo` replays two real recorded runs. The two hand-written examples moved to `panel demo --illustrative`. Only a trace with a `recorded` block is called recorded.
+- Disagreements say "same score, different reasons" or how many points apart the agents are, recomputed from the round-2 scores, and flag a declared gap that does not match. The result of a targeted debate is shown in replays.
 - `panel ui` listens on 127.0.0.1 by default (`--host` to change it).
 - `panel eval` and `panel tournament` report a missing key in one line.
 - Strip more victory clues in the anti-leak filter: medal wording, "our victory", team rankings and non-dollar amounts.

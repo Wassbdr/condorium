@@ -31,7 +31,7 @@ Then:
 ```bash
 git clone https://github.com/Wassbdr/condorium && cd condorium
 uv venv -p 3.11 && uv pip install -e ".[ui]"
-.venv/bin/panel demo        # two hand-written example deliberations, no API key required
+.venv/bin/panel demo        # replay of two recorded runs, no API key required
 .venv/bin/panel ui          # local web app on http://localhost:7860 (Examples, Live, Compare); Ctrl+C to stop
 ```
 
@@ -95,9 +95,9 @@ Implemented in [`evaluation.py::_normalize`](src/condorium/graph/evaluation.py),
 
 ## Example walkthrough (`panel demo`)
 
-This is an illustration of the output format and of the rules, written by hand. It is not evidence of what a model would answer.
+This is an illustration of the output format and of the rules, written by hand (`panel demo --illustrative`). It is not evidence of what a model would answer.
 
-From the example file [`01-transit-copilot.json`](fixtures/demo/01-transit-copilot.json): *Transit Copilot*, a phone app watching live city bus/tram feeds to reroute commuters before official delay alerts.
+From the example file [`01-transit-copilot.json`](fixtures/illustrative/01-transit-copilot.json): *Transit Copilot*, a phone app watching live city bus/tram feeds to reroute commuters before official delay alerts.
 
 1. **Round 1 (blind):** judge `7`, believer `8`, scientist_eval `6`, skeptic `5`, investor `6`, strategist `7`, jury `7`.
 2. **Believer cap:** `median(others' blind scores) + 3 = 9.5`; round-2 score `7` stays within the cap.
@@ -134,7 +134,8 @@ The [LangGraph](https://langchain-ai.github.io/langgraph/) `StateGraph` (`Cohort
 - **Shared templates:** the synthetic test pairs use the same three flaw templates as the development pairs, the committee's prompts hint at them, and the weaker proposal is always the longer one. The synthetic lead (79% [71%, 87%] against 58% [50%, 66%]) may not carry over to other kinds of flaw.
 - **Papers:** on the 14 ICLR pairs (79% [62%, 92%], ChatEval 74% [57%, 88%], jury 82% [65%, 95%]) no difference is demonstrated.
 - **`panel eval` is not validated:** the only run ([versus_results.json](showcase/results/versus_results.json), `nemotron-3.5-lightning-30b-a3b`) covers 3 pairs, and only 1 of 3 planned seeds finished. The committee picked the winner 0.667 of the time, against 1.0 for both single judges (matched budget and 1 call). It used 95,847 tokens per idea, against 103,900 and 2,324.5. This is too small to rank the methods, and it does not show that the committee helps.
-- **The demo is not a model run:** `panel demo` and `showcase/demo.gif` show hand-written example traces. A trace recorded with `scripts/record_trace.py` carries a `recorded` block and is labelled as such. Use `panel ui` (Live/Compare tabs) or `panel compare` / `panel eval` for live inference.
+- **What the two recorded runs show:** `panel demo` replays them. Both end in ITERATE, and 10 of the 11 scores given in round 2 are 5. The believer cap never fires in any shipped trace; only the tests show it. In 5 of the 6 disagreements the named agents have the same score; in the sixth the model declared a gap of 0 although the scores are 1 point apart.
+- **The GIF is not a model run:** `showcase/demo.gif` shows a hand-written example trace.
 
 ## Contributing & license
 

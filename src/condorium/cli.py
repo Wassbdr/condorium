@@ -182,20 +182,27 @@ def tournament(
 @app.command()
 def demo(
     traces_: Optional[list[Path]] = typer.Argument(None, metavar="[TRACE.json]...",
-                                                    help="Trace files (default: bundled examples)"),
+                                                    help="Trace files (default: two recorded runs)"),
+    illustrative: bool = typer.Option(False, "--illustrative",
+                                      help="Show the two hand-written examples instead"),
     pause: float = typer.Option(0.0, help="Seconds between deliberation steps"),
 ):
-    """Step through example or saved traces (offline, no API key needed)."""
+    """Step through recorded runs, examples or saved traces (offline, no API key needed)."""
     from .display import show_deliberation
 
-    fixtures = traces_ or sorted(SETTINGS.demo_dir.glob("*.json"))
+    if traces_ and illustrative:
+        raise typer.BadParameter("give trace files or --illustrative, not both")
+    folder = SETTINGS.illustrative_dir if illustrative else SETTINGS.demo_dir
+    fixtures = traces_ or sorted(folder.glob("*.json"))
     if not fixtures:
-        console.print(f"[red]no traces found in {SETTINGS.demo_dir}[/red]")
+        console.print(f"[red]no traces found in {folder}[/red]")
         raise typer.Exit(1)
     for f in fixtures:
         show_deliberation(json.loads(f.read_text(encoding="utf-8")), pause=pause, source=f.name)
     console.print(f"\n[bold]Showed {len(fixtures)} trace(s)[/bold]: no model was "
-                  "called. Set an API key (any LiteLLM provider) for live evaluations.")
+                  "called now. Set an API key (any LiteLLM provider) for live evaluations.")
+    if not traces_ and not illustrative:
+        console.print("[dim]Hand-written examples of the format: panel demo --illustrative[/dim]")
 
 
 @app.command()
@@ -267,7 +274,7 @@ def ui(port: int = typer.Option(7860, help="Port"),
        host: str = typer.Option("127.0.0.1", "--host", envvar="CONDORIUM_UI_HOST",
                                 help="Address to listen on; 0.0.0.0 exposes it to your network"),
        share: bool = typer.Option(False, help="Public Gradio link")):
-    """Web UI: live deliberation, comparison, or example traces (no key)."""
+    """Web UI: live deliberation, comparison, or recorded and example traces (no key)."""
     try:
         from .ui import build_app
 

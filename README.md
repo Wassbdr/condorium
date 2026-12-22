@@ -1,21 +1,38 @@
 # condorium
 
-**Structured multi-agent LLM evaluation with code-enforced anti-sycophancy guardrails.** Use **`panel compare`** to decide between two proposals, RFCs or architectures against your own YAML rubric (with verified verbatim quotes and hard-requirement vetoes), or **`panel eval` / `panel ui`** to run a two-round LangGraph committee that surfaces concrete disagreements instead of averaging scores.
+**Ask one AI model to judge your idea and it tends to agree with you. Condorium asks several AI agents instead, and its code limits how far they can flatter you.**
+
+It does two things:
+
+- `panel compare`: pick the better of two proposals against your own list of criteria. Reviewers must quote the text, and quotes that are not in it are dropped.
+- `panel eval` or `panel ui`: judge one idea in two rounds. Agents first score it without seeing each other, then read all opinions and may revise. You get the disagreements, not an average score.
+
+Measured result: on 44 pairs of proposals with a known better one (30 written for this repository, 14 built from accepted and rejected papers of the ICLR conference), the committee scored 79% accuracy. The best of the four other methods tested scored 63%. [Details and limits](#held-out-benchmark-frozen-committee-v4).
 
 ![Replay of a recorded run: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
 
 ## Quickstart
 
+You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/), which also downloads Python 3.11 if you do not have it. On Linux or macOS:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh   # skip if you already have uv; then open a new terminal
+```
+
+Then:
+
 ```bash
 git clone https://github.com/Wassbdr/condorium && cd condorium
 uv venv -p 3.11 && uv pip install -e ".[ui]"
 .venv/bin/panel demo        # offline replay of two recorded runs, no API key required
-.venv/bin/panel ui          # local Gradio app on http://localhost:7860 (Replay, Live, Compare)
+.venv/bin/panel ui          # local web app on http://localhost:7860 (Replay, Live, Compare); Ctrl+C to stop
 ```
+
+The demo and the Replay tab need no API key. The web app can take about 30 seconds to start the first time.
 
 ## Held-out benchmark: frozen committee v4
 
-Evaluated on **44 held-out pairs** (30 synthetic technical proposals, 14 ICLR peer-review pairs) across seeds `0, 1, 2` via `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (multi-LLM jury adds Laguna XS 2.1 and Kimi K3.1 Pro). Only the ground-truth weaker entry is padded for verbosity or rewritten enthusiastically to test sycophancy ([full 12-column table and per-seed diagnostics](benchmarks/results.md)):
+Held out means these pairs were not used to tune the committee, which was frozen on 16 other pairs first. Evaluated on **44 held-out pairs** (30 synthetic technical proposals, 14 ICLR peer-review pairs) across seeds `0, 1, 2` via `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (multi-LLM jury adds Laguna XS 2.1 and Kimi K3.1 Pro). To test whether style sways the judge (flattery or tone bias, often called sycophancy), only the weaker entry of a pair is made longer or rewritten in an enthusiastic voice ([full 12-column table and per-seed diagnostics](benchmarks/results.md)):
 
 | Method | Accuracy [95% CI] | ICLR | Position flip | Tone flip | Tokens / decision |
 |---|---:|---:|---:|---:|---:|
@@ -24,6 +41,8 @@ Evaluated on **44 held-out pairs** (30 synthetic technical proposals, 14 ICLR pe
 | Single judge (same budget) | 49% [38%, 60%] | 71% | 37% | 23% | 3,063 |
 | Multi-LLM jury | 48% [39%, 59%] | 82% | 42% | 57% | 3,058 |
 | Single judge (1 call) | 48% [39%, 58%] | 68% | 38% | 20% | 686 |
+
+Position flip: how often the verdict changes when the two proposals swap places. Tone flip: how often it changes when the weaker one is rewritten enthusiastically (lower is better for both). Every number in the table comes from [benchmarks/results.md](benchmarks/results.md); `pytest tests/test_readme_results.py` (after `make install`) checks that they match. The per-decision outputs are not published, so a clone cannot recompute the report without new model calls.
 
 Canonical content hashing orders every pair before prompting and maps verdicts back to caller order, guaranteeing **0% position-swap flip** while spending fewer tokens per decision than ChatEval (`2,703` vs `3,680`).
 
@@ -70,24 +89,30 @@ From [`01-transit-copilot.json`](fixtures/demo/01-transit-copilot.json): *Transi
 
 ## CLI & LangGraph pipeline
 
-Works with any LiteLLM provider (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `MISTRAL_API_KEY`, `NVIDIA_NIM_API_KEY`, or local `ollama/llama3`; add `--lang fr` for French prompts):
+Models are called through [LiteLLM](https://docs.litellm.ai/docs/providers), so you can use Anthropic, OpenAI, Mistral, NVIDIA NIM or a local Ollama model. The defaults differ: `panel compare` uses `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (needs `NVIDIA_NIM_API_KEY`), while `panel eval`, `panel tournament` and the Live tab of the web app use `anthropic/claude-sonnet-4-6` (needs `ANTHROPIC_API_KEY`). Set `CONDORIUM_MODEL` (for example `ollama/llama3`) to use one model everywhere. `panel eval` accepts `--lang fr` for French prompts.
 
 ```bash
-panel compare prop_a.md prop_b.md --rubric benchmarks/rubrics/proposal.yaml
+source .venv/bin/activate
+panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml
 panel eval "an app that ..." --mode hackathon --constraints "24h, team of 3"
 panel tournament --sources hackathon,scientist,historian --context ctx.md --top 3
 panel show <id>        # terminal replay       panel report <id>   # standalone HTML
 panel coach            # proposes auditable prompt diffs (>= 3 concordant error cases) for human approval
 ```
 
-`StateGraph` execution (`Cohort -> Pre-filter -> Intake -> Blind Round 1 -> Round 2 -> Synthesis -> Optional 2-agent Debate -> Clerk`) uses native LangGraph fan-out/fan-in, `interrupt()` for human gates, and SQLite checkpointing so interrupted tournaments resume without re-billing completed calls. Drop a Markdown rubric into [`agents/community/`](agents/community/SCHEMA.md) to add a custom role with zero Python changes, or test historical pitches in [`examples/`](examples/airbnb-2008.md).
+Before the committee, a first group of agents (the cohort) can write the ideas to judge: `panel generate` and `panel tournament`. One of them works from real arXiv and Semantic Scholar papers, and a graph of past hackathon winners that you ingest (empty on a fresh clone) gives the judges reference points.
+
+The [LangGraph](https://langchain-ai.github.io/langgraph/) `StateGraph` (`Cohort -> Pre-filter -> Intake -> Blind Round 1 -> Round 2 -> Synthesis -> Optional 2-agent Debate -> Clerk`) uses native LangGraph fan-out/fan-in, `interrupt()` for human gates, and SQLite checkpointing so interrupted tournaments resume without re-billing completed calls. Drop a Markdown rubric into [`agents/community/`](agents/community/SCHEMA.md) to add a custom role with zero Python changes, or try a historical pitch from [`examples/`](examples/airbnb-2008.md).
 
 ## Known limitations
 
+- **Tone still matters:** the committee changes its verdict in 30% of the tone cases, more often than either single judge (23% and 20%). There are only 10 such pairs, so the intervals are wide.
+- **Small benchmark:** 44 pairs, 30 of them synthetic, and one main model. It does not show that the verdicts predict real-world success.
 - **Lexical anti-leak filter:** explicit prize mentions are stripped, whereas paraphrased victory clues survive (documented by a strict `xfail` test in `tests/test_bench_antileak.py`).
-- **ICLR cache redistribution:** only synthetic pairwise cases replay offline from a clean clone; ICLR paper texts are fetched on demand (`benchmarks/data/README.md`) to respect upstream licensing, and the multi-LLM jury slightly leads `v4` on the 14-pair ICLR point estimate (`82%` vs `79%`, overlapping CIs).
+- **Reproducing the numbers:** no model responses are published. ICLR paper texts are not redistributed either, to respect upstream licensing; they are fetched on demand ([how](benchmarks/data/README.md)).
+- **Jury on papers:** the multi-LLM jury slightly leads `v4` on the 14 ICLR pairs (`82%` vs `79%`, overlapping intervals).
 - **Replay demo:** `showcase/demo.gif` replays recorded fixture runs; use `panel ui` (Live/Compare tabs) or `panel compare` / `panel eval` for live inference.
 
 ## Contributing & license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Offline test suite runs without API keys or network access (`pytest -q`). MIT License, Copyright Wassim Badraoui.
+See [CONTRIBUTING.md](CONTRIBUTING.md). The test suite runs without API keys or network access (`make install && make test`). MIT License, Copyright Wassim Badraoui.

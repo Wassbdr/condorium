@@ -11,6 +11,7 @@
 - Add `CONDORIUM_LLM_TIMEOUT` for slow local models, and a tutorial section with a real local run without a paid key.
 - Add `panel rank` to order three or more proposals by comparing every pair, with cycles reported. The ranking is not measured.
 - Add `--max-calls` to `panel compare` and `panel rank`, and show the model calls and tokens of each comparison.
+- The GIF, MP4 and poster show one of the recorded runs.
 - `panel demo` replays two real recorded runs. The two hand-written examples moved to `panel demo --illustrative`. Only a trace with a `recorded` block is called recorded.
 - Disagreements say "same score, different reasons" or how many points apart the agents are, recomputed from the round-2 scores, and flag a declared gap that does not match. The result of a targeted debate is shown in replays.
 - `panel ui` listens on 127.0.0.1 by default (`--host` to change it).

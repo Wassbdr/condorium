@@ -14,9 +14,9 @@ What is measured: `panel compare` only, on 44 pairs of proposals with a known be
 
 `panel eval` has no conclusive measurement: its only run is tiny, and there a single judge did better than the committee. [Details and limits](#held-out-benchmark-frozen-committee-v4).
 
-![Illustrative example written by hand: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
+![Replay of a recorded run: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
 
-*The animation is an illustrative example written by hand, not a model run. It goes through the real display code, which recomputes the believer cap limit; every score and sentence comes from the example file.*
+*The animation replays a run recorded on 2026-12-22 with `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b`. No model is called during the replay. The believer cap limit is recomputed by the code; the scores and sentences come from the trace.*
 
 ## Quickstart
 
@@ -135,7 +135,6 @@ The [LangGraph](https://langchain-ai.github.io/langgraph/) `StateGraph` (`Cohort
 - **Papers:** on the 14 ICLR pairs (79% [62%, 92%], ChatEval 74% [57%, 88%], jury 82% [65%, 95%]) no difference is demonstrated.
 - **`panel eval` is not validated:** the only run ([versus_results.json](showcase/results/versus_results.json), `nemotron-3.5-lightning-30b-a3b`) covers 3 pairs, and only 1 of 3 planned seeds finished. The committee picked the winner 0.667 of the time, against 1.0 for both single judges (matched budget and 1 call). It used 95,847 tokens per idea, against 103,900 and 2,324.5. This is too small to rank the methods, and it does not show that the committee helps.
 - **What the two recorded runs show:** `panel demo` replays them. Both end in ITERATE, and 10 of the 11 scores given in round 2 are 5. The believer cap never fires in any shipped trace; only the tests show it. In 5 of the 6 disagreements the named agents have the same score; in the sixth the model declared a gap of 0 although the scores are 1 point apart.
-- **The GIF is not a model run:** `showcase/demo.gif` shows a hand-written example trace.
 
 ## Contributing & license
 

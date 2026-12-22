@@ -11,6 +11,7 @@ import typer
 from rich.panel import Panel
 from rich.prompt import Confirm, IntPrompt, Prompt
 
+from . import __version__
 from .analytics import traces
 from .compare_cli import compare_command
 from .config import SETTINGS
@@ -21,6 +22,20 @@ app = typer.Typer(help="A calibrated idea committee: no flattery, no lazy reject
 bench_app = typer.Typer(invoke_without_command=True)
 app.add_typer(bench_app, name="bench")
 app.command("compare")(compare_command)
+
+
+def _print_version(value: bool):
+    if value:
+        print(f"condorium {__version__}")
+        raise typer.Exit
+
+
+@app.callback()
+def _root(
+    version: bool = typer.Option(False, "--version", callback=_print_version, is_eager=True,
+                                 help="Show the version and exit."),
+):
+    pass
 
 
 def _answer_interrupt(payload: dict):

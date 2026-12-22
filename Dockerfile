@@ -7,6 +7,7 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 COPY agents ./agents
 COPY fixtures/demo ./fixtures/demo
+COPY benchmarks/rubrics ./benchmarks/rubrics
 RUN pip install --no-cache-dir ".[ui]"
 WORKDIR /work
 ENV COLUMNS=120

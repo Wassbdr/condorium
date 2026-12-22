@@ -40,6 +40,31 @@ def _root(
     pass
 
 
+def _fail(message: object) -> typer.Exit:
+    typer.echo(f"Error: {message}", err=True)
+    return typer.Exit(1)
+
+
+def _saved(eval_id: str) -> dict:
+    try:
+        return traces.load_eval(eval_id)
+    except traces.TraceError as exc:
+        raise _fail(exc) from None
+
+
+def _run_script(name: str, target: str) -> typer.Exit:
+    """Run a maintenance script, which only a clone of the repository has."""
+    import subprocess
+    import sys
+
+    script = SETTINGS.root / "scripts" / name
+    if not script.is_file():
+        return _fail(f"this command needs a clone of the repository: no {script}.")
+    if not target.startswith(("http://", "https://")) and not Path(target).is_file():
+        return _fail(f"no file named {target}.")
+    return typer.Exit(subprocess.call([sys.executable, str(script), target]))
+
+
 def _answer_interrupt(payload: dict):
     kind = payload.get("type")
     if kind == "interview_question":
@@ -199,7 +224,11 @@ def demo(
         console.print(f"[red]no traces found in {folder}[/red]")
         raise typer.Exit(1)
     for f in fixtures:
-        show_deliberation(json.loads(f.read_text(encoding="utf-8")), pause=pause, source=f.name)
+        try:
+            record = traces.read_trace(f)
+        except traces.TraceError as exc:
+            raise _fail(exc) from None
+        show_deliberation(record, pause=pause, source=f.name)
     console.print(f"\n[bold]Showed {len(fixtures)} trace(s)[/bold]: no model was "
                   "called now. Set an API key (any LiteLLM provider) for live evaluations.")
     if not traces_ and not illustrative:
@@ -223,7 +252,7 @@ def history():
 @app.command()
 def show(eval_id: str):
     """Display one saved evaluation."""
-    show_evaluation(traces.load_eval(eval_id))
+    show_evaluation(_saved(eval_id))
 
 
 @app.command()
@@ -237,21 +266,13 @@ def graph():
 @app.command()
 def ingest(target: str):
     """Ingest a hackathon winner (URL or file) into the knowledge base + graph."""
-    import subprocess
-    import sys
-
-    script = SETTINGS.root / "scripts" / "ingest_winners.py"
-    raise typer.Exit(subprocess.call([sys.executable, str(script), target]))
+    raise _run_script("ingest_winners.py", target)
 
 
 @app.command()
 def bootstrap(dataset: Path = typer.Option(..., "--dataset", help="Devpost-style dataset path")):
     """Populate the winners base + knowledge graph from a public dataset."""
-    import subprocess
-    import sys
-
-    script = SETTINGS.root / "scripts" / "bootstrap_from_dataset.py"
-    raise typer.Exit(subprocess.call([sys.executable, str(script), str(dataset)]))
+    raise _run_script("bootstrap_from_dataset.py", str(dataset))
 
 
 @app.command()
@@ -259,6 +280,7 @@ def report(eval_id: str):
     """Self-contained HTML report (plotly) for one evaluation."""
     from .analytics.viz import eval_report
 
+    _saved(eval_id)
     console.print(f"report: {eval_report(eval_id)}")
 
 
@@ -420,6 +442,7 @@ def pitch(eval_id: str):
     """Assemble the pitch pack from the stored evaluation (no new LLM calls)."""
     from .pitch import build_pitch
 
+    _saved(eval_id)
     console.print(f"pitch pack: {build_pitch(eval_id)}")
 
 
@@ -460,19 +483,9 @@ def record(eval_id: str, result: str = typer.Option(..., "--result", help='e.g. 
     """Record the real-world outcome vs the committee's prediction."""
     from .record import record_result
 
+    _saved(eval_id)
     outcome = record_result(eval_id, result)
     console.print(f"recorded: {outcome['verdict']} predicted, real result: {result}")
-
-
-@app.command()
-def population(eval_id: str):
-    """Phase 2 (stub): simulated population reaction to an evaluated idea."""
-    from .population import simulate
-
-    try:
-        simulate(eval_id)
-    except NotImplementedError as e:
-        console.print(f"[yellow]{e}[/yellow]")
 
 
 def main() -> None:

@@ -20,6 +20,16 @@ BUNDLED_DIR = Path(__file__).resolve().parent / "_data"
 RESEARCH_AGENTS = {"scientist_eval"}
 
 
+def _env_int(name: str, default: int | None) -> int | None:
+    value = os.environ.get(name)
+    if not value:
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        raise SystemExit(f"Error: {name} must be a whole number, not {value!r}.") from None
+
+
 def _repo_root() -> Path:
     """Root of the working project (where agents/, knowledge/, evaluations/ live).
 
@@ -45,13 +55,13 @@ class Settings:
     root: Path = field(default_factory=_repo_root)
     # seconds per model call; raise it for a slow local model
     llm_timeout: int = field(
-        default_factory=lambda: int(os.environ.get("CONDORIUM_LLM_TIMEOUT", "90")))
+        default_factory=lambda: _env_int("CONDORIUM_LLM_TIMEOUT", 90) or 90)
     research_timeout: int = 240  # scientist round-1 (papers + web)
     llm_retries: int = field(
-        default_factory=lambda: int(os.environ.get("CONDORIUM_LLM_RETRIES", "2")))
+        default_factory=lambda: _env_int("CONDORIUM_LLM_RETRIES", 2) or 0)
     # forwarded to the provider when set (bench runs pin it for reproducibility)
     llm_seed: int | None = field(
-        default_factory=lambda: int(s) if (s := os.environ.get("CONDORIUM_SEED")) else None)
+        default_factory=lambda: _env_int("CONDORIUM_SEED", None))
 
     @property
     def agents_dir(self) -> Path:

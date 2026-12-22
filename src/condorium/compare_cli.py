@@ -42,10 +42,10 @@ def _argument(value: str, label: str, *, literal: bool) -> Item:
             exists = False
         if path_like or exists:
             try:
-                return item_from_value({"title": path.stem, "text": _read_text(path, f"item {label}")},
-                                       label)
+                text = _read_text(path, f"item {label}")
             except ValueError as exc:
                 raise ValueError(f"{exc} Use --text to pass literal text.") from exc
+            return item_from_value({"title": path.stem, "text": text}, label)
     return item_from_value(value, label)
 
 

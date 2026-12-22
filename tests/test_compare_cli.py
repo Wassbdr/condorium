@@ -134,5 +134,5 @@ def test_compare_offline_miss(monkeypatch, tmp_path):
 def test_compare_ui_callback():
     rubric = json.dumps(RUBRIC)
     assert "Winner: Proposal A" in run_comparison("Reuse existing equipment.", "Buy new.", rubric)
-    assert "Item B.text must be non-empty" in run_comparison("Reuse existing equipment.", "", rubric)
+    assert "Item B is empty" in run_comparison("Reuse existing equipment.", "", rubric)
     assert "Error: rubric.criteria is required" in run_comparison("A", "B", "name: Delivery")

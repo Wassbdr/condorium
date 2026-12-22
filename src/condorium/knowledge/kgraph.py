@@ -93,16 +93,6 @@ def neighbors_of_type(g: nx.MultiDiGraph, node: str, node_type: str) -> set[str]
     return out
 
 
-def project_similarity(g: nx.MultiDiGraph, a: str, b: str) -> float:
-    """Jaccard over shared Tech/Theme/Pattern neighborhoods."""
-    score = 0.0
-    for t in ("Tech", "Theme", "Pattern"):
-        na, nb = neighbors_of_type(g, a, t), neighbors_of_type(g, b, t)
-        if na or nb:
-            score += len(na & nb) / len(na | nb)
-    return score / 3
-
-
 def nearest_projects_to_context(g: nx.MultiDiGraph, techs: list[str], themes: list[str],
                                 k: int = 5) -> list[dict]:
     """The k winners closest to a (techs, themes) context — used for calibration."""

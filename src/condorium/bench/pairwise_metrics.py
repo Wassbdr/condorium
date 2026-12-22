@@ -118,16 +118,6 @@ def _methods(report: dict) -> list[str]:
             or "judge" in report["methods"]]
 
 
-def pooled_table(report: dict) -> str:
-    columns = (*QUALITY, "tokens", "calls")
-    labels = ("Method", *QUALITY_LABELS, "Tokens / decision", "Calls / decision")
-    lines = ["| " + " | ".join(labels) + " |", "| " + " | ".join(["---"] * len(labels)) + " |"]
-    for method in _methods(report):
-        summary = metrics([r for r in report["decisions"] if r["method"] == method])
-        lines.append("| " + " | ".join((method, *(_cell(summary[k], k) for k in columns))) + " |")
-    return "\n".join(lines)
-
-
 def _render_split(report: dict) -> str:
     records = report["decisions"]
     lines = [

@@ -17,7 +17,6 @@ uv venv -p 3.11 && uv pip install -e ".[ui]"
 
 Evaluated on **44 held-out pairs** (30 synthetic technical proposals, 14 ICLR peer-review pairs) across seeds `0, 1, 2` via `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (multi-LLM jury adds Laguna XS 2.1 and Kimi K3.1 Pro). Only the ground-truth weaker entry is padded for verbosity or rewritten enthusiastically to test sycophancy ([full 12-column table and per-seed diagnostics](benchmarks/results.md)):
 
-<!-- pairwise:start -->
 | Method | Accuracy [95% CI] | ICLR | Position flip | Tone flip | Tokens / decision |
 |---|---:|---:|---:|---:|---:|
 | **Condorium committee (v4)** | **79% [71%, 86%]** | 79% | **0%** | 30% | **2,703** |
@@ -25,7 +24,6 @@ Evaluated on **44 held-out pairs** (30 synthetic technical proposals, 14 ICLR pe
 | Single judge (same budget) | 49% [38%, 60%] | 71% | 37% | 23% | 3,063 |
 | Multi-LLM jury | 48% [39%, 59%] | 82% | 42% | 57% | 3,058 |
 | Single judge (1 call) | 48% [39%, 58%] | 68% | 38% | 20% | 686 |
-<!-- pairwise:end -->
 
 Canonical content hashing orders every pair before prompting and maps verdicts back to caller order, guaranteeing **0% position-swap flip** while spending fewer tokens per decision than ChatEval (`2,703` vs `3,680`).
 
@@ -61,7 +59,6 @@ Implemented in [`evaluation.py::_normalize`](src/condorium/graph/evaluation.py),
 
 ## Recorded walkthrough (`panel demo`)
 
-<!-- verdict:start -->
 From [`01-transit-copilot.json`](fixtures/demo/01-transit-copilot.json): *Transit Copilot*, a phone app watching live city bus/tram feeds to reroute commuters before official delay alerts.
 
 1. **Round 1 (blind):** judge `7`, believer `8`, scientist_eval `6`, skeptic `5`, investor `6`, strategist `7`, jury `7`.
@@ -70,7 +67,6 @@ From [`01-transit-copilot.json`](fixtures/demo/01-transit-copilot.json): *Transi
 4. **Verdict `GO`:** feasible in 24h on public GTFS-RT feeds; upside hinges on one unmeasured quantity: lead time over official alerts.
 5. **Surfaced disagreement (no average):** *size of the lead-time advantage* (believer: strong commuter wedge if lead time holds; skeptic: may be 90 seconds of noise).
 6. **Next concrete action:** log 24h of live vehicle positions against official alerts and measure median lead time before writing app code.
-<!-- verdict:end -->
 
 ## CLI & LangGraph pipeline
 

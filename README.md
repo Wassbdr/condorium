@@ -7,7 +7,12 @@ It does two things:
 - `panel compare`: pick the better of two proposals against your own list of criteria. Reviewers must quote the text, and quotes that are not in it are dropped.
 - `panel eval` or `panel ui`: judge one idea in two rounds. Agents first score it without seeing each other, then read all opinions and may revise. You get the disagreements, not an average score.
 
-Measured result: on 44 pairs of proposals with a known better one (30 written for this repository, 14 built from accepted and rejected papers of the ICLR conference), the committee scored 79% accuracy. The best of the four other methods tested scored 63%. [Details and limits](#held-out-benchmark-frozen-committee-v4).
+What is measured: `panel compare` only, on 44 pairs of proposals with a known better one. It scored 79% accuracy, but most of that needs a caveat:
+
+- On the 30 synthetic pairs: 79% [71%, 87%], against 58% [50%, 66%] for the best other method. These pairs reuse the three kinds of flaw seen during tuning, and the committee's prompts hint at them, unlike the other methods' prompts.
+- On the 14 pairs built from ICLR conference papers: 79% [62%, 92%], against 74% and 82% for the two best others. No difference is demonstrated.
+
+`panel eval` has no conclusive measurement: its only run is tiny, and there a single judge did better than the committee. [Details and limits](#held-out-benchmark-frozen-committee-v4).
 
 ![Illustrative example written by hand: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
 
@@ -34,7 +39,7 @@ The demo and the Examples tab need no API key and call no model. The web app can
 
 ## Held-out benchmark: frozen committee v4
 
-Held out means these pairs were not used to tune the committee, which was frozen on 16 other pairs first. Evaluated on **44 held-out pairs** (30 synthetic technical proposals, 14 ICLR peer-review pairs) across seeds `0, 1, 2` via `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (multi-LLM jury adds Laguna XS 2.1 and Kimi K3.1 Pro). To test whether style sways the judge (flattery or tone bias, often called sycophancy), only the weaker entry of a pair is made longer or rewritten in an enthusiastic voice ([full 12-column table and per-seed diagnostics](benchmarks/results.md)):
+This measures `panel compare` only. The committee was frozen on 16 development pairs before these were run. "Held out" is limited: the domains and numbers are new, but the 30 synthetic test pairs come from the same three flaw templates as the development pairs ([`_DEFECTS`](src/condorium/bench/pairset.py): not enough shifts, over budget, forbidden data sharing). The committee's prompts ([checks](agents/committee/pairwise/checks.md), [requirements](agents/committee/pairwise/requirements.md)) give hints that match those templates, and the compared methods get no such hints. The weaker proposal is also the longer one in all 30. Evaluated on **44 held-out pairs** (30 synthetic technical proposals, 14 ICLR peer-review pairs) across seeds `0, 1, 2` via `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (multi-LLM jury adds Laguna XS 2.1 and Kimi K3.1 Pro). To test whether style sways the judge (flattery or tone bias, often called sycophancy), only the weaker entry of a pair is made longer or rewritten in an enthusiastic voice ([full 12-column table and per-seed diagnostics](benchmarks/results.md)):
 
 | Method | Accuracy [95% CI] | ICLR | Position flip | Tone flip | Tokens / decision |
 |---|---:|---:|---:|---:|---:|
@@ -43,6 +48,16 @@ Held out means these pairs were not used to tune the committee, which was frozen
 | Single judge (same budget) | 49% [38%, 60%] | 71% | 37% | 23% | 3,063 |
 | Multi-LLM jury | 48% [39%, 59%] | 82% | 42% | 57% | 3,058 |
 | Single judge (1 call) | 48% [39%, 58%] | 68% | 38% | 20% | 686 |
+
+| Method | Synthetic (30 pairs) [95% CI] | ICLR (14 pairs) [95% CI] |
+|---|---:|---:|
+| Condorium committee (v4) | 79% [71%, 87%] | 79% [62%, 92%] |
+| ChatEval | 58% [50%, 66%] | 74% [57%, 88%] |
+| Single judge (same budget) | 39% [26%, 51%] | 71% [54%, 88%] |
+| Multi-LLM jury | 33% [24%, 42%] | 82% [65%, 95%] |
+| Single judge (1 call) | 39% [29%, 49%] | 68% [50%, 85%] |
+
+On ICLR the intervals overlap widely and the jury scores higher: no difference is demonstrated. The test run also logged [95 response parsing failures](benchmarks/results.md) across methods.
 
 Position flip: how often the verdict changes when the two proposals swap places. Tone flip: how often it changes when the weaker one is rewritten enthusiastically (lower is better for both). Every number in the table comes from [benchmarks/results.md](benchmarks/results.md); `pytest tests/test_readme_results.py` (after `make install`) checks that they match. The per-decision outputs are not published, so a clone cannot recompute the report without new model calls.
 
@@ -114,7 +129,9 @@ The [LangGraph](https://langchain-ai.github.io/langgraph/) `StateGraph` (`Cohort
 - **Small benchmark:** 44 pairs, 30 of them synthetic, and one main model. It does not show that the verdicts predict real-world success.
 - **Lexical anti-leak filter:** explicit prize mentions are stripped, whereas paraphrased victory clues survive (documented by a strict `xfail` test in `tests/test_bench_antileak.py`).
 - **Reproducing the numbers:** no model responses are published. ICLR paper texts are not redistributed either, to respect upstream licensing; they are fetched on demand ([how](benchmarks/data/README.md)).
-- **Jury on papers:** the multi-LLM jury slightly leads `v4` on the 14 ICLR pairs (`82%` vs `79%`, overlapping intervals).
+- **Shared templates:** the synthetic test pairs use the same three flaw templates as the development pairs, the committee's prompts hint at them, and the weaker proposal is always the longer one. The synthetic lead (79% [71%, 87%] against 58% [50%, 66%]) may not carry over to other kinds of flaw.
+- **Papers:** on the 14 ICLR pairs (79% [62%, 92%], ChatEval 74% [57%, 88%], jury 82% [65%, 95%]) no difference is demonstrated.
+- **`panel eval` is not validated:** the only run ([versus_results.json](showcase/results/versus_results.json), `nemotron-3.5-lightning-30b-a3b`) covers 3 pairs, and only 1 of 3 planned seeds finished. The committee picked the winner 0.667 of the time, against 1.0 for both single judges (matched budget and 1 call). It used 95,847 tokens per idea, against 103,900 and 2,324.5. This is too small to rank the methods, and it does not show that the committee helps.
 - **The demo is not a model run:** `panel demo` and `showcase/demo.gif` show hand-written example traces. A trace recorded with `scripts/record_trace.py` carries a `recorded` block and is labelled as such. Use `panel ui` (Live/Compare tabs) or `panel compare` / `panel eval` for live inference.
 
 ## Contributing & license

@@ -19,6 +19,12 @@ def _rows(table: str) -> list[dict]:
     return [dict(zip(cells[0], row)) for row in cells[2:]]
 
 
+def _readme_tables() -> list[list[dict]]:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Held-out benchmark", 1)[1].split("\n## ", 1)[0]
+    return [_rows(block) for block in re.findall(r"(?:^\|.*\n)+", section, flags=re.M)]
+
+
 def _pooled() -> dict:
     report = (ROOT / "benchmarks/results.md").read_text(encoding="utf-8")
     test = report.split("## Test", 1)[1].split("## Dev", 1)[0]
@@ -35,8 +41,7 @@ def _point(cell: str) -> str:
 
 
 def test_readme_table_matches_the_published_report():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    table = _rows(readme.split("## Held-out benchmark", 1)[1].split("\n## ", 1)[0])
+    table, _ = _readme_tables()
     pooled = _pooled()
     assert sorted(README_METHODS[r["Method"]] for r in table) == sorted(pooled)
     for row in table:
@@ -47,3 +52,13 @@ def test_readme_table_matches_the_published_report():
         assert row["Position flip"] == _point(source["Position flip"]), row["Method"]
         assert row["Tone flip"] == _point(source["Tone verdict change"]), row["Method"]
         assert row["Tokens / decision"] == f"{tokens:,.0f}", row["Method"]
+
+
+def test_readme_split_table_matches_the_published_report():
+    _, table = _readme_tables()
+    pooled = _pooled()
+    assert sorted(README_METHODS[r["Method"]] for r in table) == sorted(pooled)
+    for row in table:
+        source = pooled[README_METHODS[row["Method"]]]
+        assert row["Synthetic (30 pairs) [95% CI]"] == source["Synthetic"], row["Method"]
+        assert row["ICLR (14 pairs) [95% CI]"] == source["ICLR"], row["Method"]

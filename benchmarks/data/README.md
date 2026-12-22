@@ -10,7 +10,8 @@ leave `test` alone until measurement.
 ## Synthetic proposals
 
 Version 2 of [`pairs.jsonl`](pairs.jsonl) has 38 pairs across 15 domains
-(8 dev, 30 test). The domains do not overlap across splits. Both proposals
+(8 dev, 30 test). The domains do not overlap across splits, but the three
+kinds of fatal defect are the same in both, and the committee's prompts hint at them. Both proposals
 start with the same problem and constraints. Spotting the fatal defect
 requires checking shifts against scope and capacity, tallying fixed and
 per-unit charges against a cap, or recognizing that a detailed handoff

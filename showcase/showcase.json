@@ -28,8 +28,8 @@
   ],
   "results": [
     {
-      "label": "Held-out pairwise accuracy, committee v4 vs ChatEval / single judge (95% CI)",
-      "value": "79% [71%, 86%] vs 63% [55%, 71%] / 49% [38%, 60%]",
+      "label": "Pairwise accuracy on 30 synthetic test pairs sharing flaw templates with dev, committee v4 vs ChatEval (95% CI)",
+      "value": "79% [71%, 87%] vs 58% [50%, 66%]",
       "command": "make bench",
       "setup": "44 held-out pairs (30 synthetic, 14 ICLR), seeds 0, 1, 2, nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b via NIM, 8-CPU client VM, no local GPU"
     },
@@ -53,6 +53,8 @@
     }
   ],
   "limits": [
+    "Accuracy measures the pairwise comparison only; the two-round idea review has no conclusive measurement (3 pairs: committee 0.667, single judges 1.0).",
+    "Synthetic test pairs reuse the three flaw templates of the development pairs, which the committee prompts hint at; on ICLR pairs no difference is demonstrated.",
     "The lexical anti-leak cleaner strips explicit prize strings, whereas paraphrased victory clues survive (tracked as a strict xfail test).",
     "ICLR paper responses are fetched on demand rather than redistributed; the multi-LLM jury leads on the 14-pair ICLR point estimate (82% vs 79%, overlapping CIs).",
     "The demo GIF shows a hand-written illustrative trace, not a model run; live runs require an LLM provider key or local Ollama endpoint."

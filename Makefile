@@ -24,7 +24,7 @@ lint: ## Check source, tests, scripts and examples with Ruff
 typecheck: ## Check Python types with mypy
 	$(VENV)/bin/mypy src/condorium
 
-demo: ## Show the illustrative example traces offline
+demo: ## Replay the two recorded runs offline
 	CONDORIUM_OFFLINE=1 $(PANEL) demo
 
 showcase: ## Rebuild the showcase from an example trace

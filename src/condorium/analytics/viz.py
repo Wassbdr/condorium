@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import json
 import math
+from html import escape
 from pathlib import Path
 
 import plotly.graph_objects as go
 
 from ..config import SETTINGS
+from ..display import debate_result, disagreement_note
 from ..knowledge import kgraph
 from ..state import opinion_scores
 from . import stats, traces
@@ -171,6 +173,26 @@ def ranking_fig(run: dict, records: list[dict]) -> go.Figure:
     return fig
 
 
+def synthesis_html(record: dict) -> str:
+    """Verdict, every disagreement and the debate, as text a person can read."""
+    syn = record.get("synthesis") or {}
+    items = []
+    for d in syn.get("disagreements") or []:
+        crit = " <strong>(critical)</strong>" if d.get("critical") else ""
+        note = f"{', '.join(d.get('agents', []))}: {disagreement_note(record, d)}"
+        items.append(f"<li><strong>{escape(str(d.get('topic', '')))}</strong>{crit} "
+                     f"({escape(note)})<br>{escape(str(d.get('positions', '')))}<br>"
+                     f"<em>{escape(str(d.get('why_it_matters', '')))}</em></li>")
+    parts = [f"<h2>Verdict: {escape(str(syn.get('verdict', '?')))}</h2>",
+             f"<p>{escape(str(syn.get('consensus', '')))}</p>",
+             "<h3>Disagreements</h3>",
+             f"<ul>{''.join(items)}</ul>" if items else "<p>None recorded.</p>"]
+    if debate := debate_result(record):
+        parts.append(f"<p><strong>Targeted debate:</strong> {escape(debate)}</p>")
+    parts.append(f"<p><strong>Next action:</strong> {escape(str(syn.get('action', '')))}</p>")
+    return "".join(parts)
+
+
 def eval_report(eval_id: str) -> Path:
     record = traces.load_eval(eval_id)
     divs = [_fig_html(slope_chart(record)), _fig_html(radar_chart(record))]
@@ -180,8 +202,7 @@ def eval_report(eval_id: str) -> Path:
     kg_nodes = record.get("idea", {}).get("inspired_by") or []
     if (kg_fig := kg_subgraph_fig(kg_nodes)) is not None:
         divs.append(_fig_html(kg_fig))
-    syn = record.get("synthesis", {})
-    divs.insert(0, f"<pre>{json.dumps(syn, indent=2, ensure_ascii=False)}</pre>")
+    divs.insert(0, synthesis_html(record))
     path = traces.eval_dir(eval_id) / "report.html"
     path.write_text(_page(f"Evaluation — {record.get('idea', {}).get('title', eval_id)}", divs),
                     encoding="utf-8")

@@ -101,6 +101,12 @@ def test_compare_input_errors(tmp_path):
         assert expected in output.stderr
 
 
+def test_a_weight_is_refused_with_what_to_do_instead():
+    row = {"name": "cost", "description": "Check cost.", "weight": 2}
+    with pytest.raises(ValueError, match="weight is not supported.*description what matters most"):
+        Rubric.from_dict({"name": "Delivery", "criteria": [row]})
+
+
 def test_compare_authentication_error(monkeypatch):
     class AuthenticationError(RuntimeError):
         pass

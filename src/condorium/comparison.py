@@ -57,6 +57,10 @@ class Rubric:
         seen = set()
         for index, row in enumerate(rows):
             field = f"rubric.criteria[{index}]"
+            if isinstance(row, Mapping) and "weight" in row:
+                raise ValueError(f"{field}.weight is not supported: each reviewer gives one overall "
+                                 "preference, so no calculation would use it. Say in the "
+                                 "description what matters most.")
             entry = _mapping(row, {"name", "description"}, field)
             label = _line(entry["name"], f"{field}.name")
             if label.casefold() in seen:

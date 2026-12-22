@@ -1,7 +1,7 @@
 {
  "model": "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b",
  "mode": "hackathon",
- "dataset": "/home/ubuntu/repos/condorium/fixtures/bench/synthetic_pairs.json",
+ "dataset": "fixtures/bench/synthetic_pairs.json",
  "n_pairs": 3,
  "n_tone": 1,
  "seeds": [

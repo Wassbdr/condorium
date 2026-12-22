@@ -157,6 +157,9 @@ def tournament(
 ):
     """Multiple generators -> pre-filter -> committee (provenance masked) -> Clerk ranking."""
     ctx = context.read_text(encoding="utf-8") if context else ""
+    if not os.environ.get("CONDORIUM_CACHE"):
+        console.print("[dim]tip: set CONDORIUM_CACHE to a directory so that re-running "
+                      "this command does not bill identical requests twice[/dim]")
     run_id = traces.new_id("run", "tournament")
     result = _run_graph({
         "command": "tournament", "sources": [s.strip() for s in sources.split(",") if s.strip()],
@@ -165,8 +168,6 @@ def tournament(
         "n_ideas": n, "top": top, "lang": lang, "run_id": run_id,
     }, run_id)
     _show_results(result)
-    console.print("[dim]interrupted? re-run the same command: the SqliteSaver "
-                  "checkpoint resumes without re-paying completed calls[/dim]")
 
 
 @app.command()

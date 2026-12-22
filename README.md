@@ -73,7 +73,7 @@ Implemented in [`evaluation.py::_normalize`](src/condorium/graph/evaluation.py),
 | Hallucinated citations ("studies show...") | **Scientist** references are matched against arXiv / Semantic Scholar / web URLs retrieved in-run; unverified citations are stripped |
 | Penalising novel topics with no papers | A `neutral` scientific verdict forces `score: null`, excluded from medians and rankings |
 | Vague dismissal ("it already exists") | Every **Skeptic** doubt must pair with a concrete falsifiable test; excess doubts are deleted |
-| Averaging away the real trade-off | Synthesis **never averages**: it lists explicit disagreements, triggering a 2-agent, 1-round debate when the score gap is `>= 3` |
+| Averaging away the real trade-off | No code **averages** the scores. The synthesis prompt asks for explicit disagreements, and code starts a 2-agent, 1-round debate when one has a score gap `>= 3` or is flagged critical |
 | Fabricated proposal quotes in `compare` | Quotes and numeric requirement violations are checked against source text; ungrounded claims are dropped |
 
 ## Recorded walkthrough (`panel demo`)
@@ -102,7 +102,7 @@ panel coach            # proposes auditable prompt diffs (>= 3 concordant error 
 
 Before the committee, a first group of agents (the cohort) can write the ideas to judge: `panel generate` and `panel tournament`. One of them works from real arXiv and Semantic Scholar papers, and a graph of past hackathon winners that you ingest (empty on a fresh clone) gives the judges reference points.
 
-The [LangGraph](https://langchain-ai.github.io/langgraph/) `StateGraph` (`Cohort -> Pre-filter -> Intake -> Blind Round 1 -> Round 2 -> Synthesis -> Optional 2-agent Debate -> Clerk`) uses native LangGraph fan-out/fan-in, `interrupt()` for human gates, and SQLite checkpointing so interrupted tournaments resume without re-billing completed calls. Drop a Markdown rubric into [`agents/community/`](agents/community/SCHEMA.md) to add a custom role with zero Python changes, or try a historical pitch from [`examples/`](examples/airbnb-2008.md).
+The [LangGraph](https://langchain-ai.github.io/langgraph/) `StateGraph` (`Cohort -> Pre-filter -> Intake -> Blind Round 1 -> Round 2 -> Synthesis -> Optional 2-agent Debate -> Clerk`) uses native LangGraph fan-out/fan-in, `interrupt()` for human gates, and SQLite checkpointing. The graph can resume an interrupted run when it is called again with the same thread id ([tested](tests/test_interrupts.py)), but the CLI has no command for that yet. Set `CONDORIUM_CACHE` to a directory so that identical model requests are not billed twice. Drop a Markdown rubric into [`agents/community/`](agents/community/SCHEMA.md) to add a custom role with zero Python changes, or try a historical pitch from [`examples/`](examples/airbnb-2008.md).
 
 ## Known limitations
 

@@ -10,6 +10,7 @@
 - Add `panel --version`.
 - Strip more victory clues in the anti-leak filter: medal wording, "our victory", team rankings and non-dollar amounts.
 - Fix the Docker build, which failed on the missing benchmark rubrics.
+- Stop telling users that re-running `panel tournament` resumes it: each run gets a new id.
 
 ## 0.1.0
 

@@ -95,7 +95,7 @@ export CONDORIUM_LLM_TIMEOUT=600 CONDORIUM_RPM=0
 panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml --model hosted_vllm/ministral
 ```
 
-It took 84 seconds and printed this ([full replies](../showcase/results/local_compare.json); 198 seconds on a busier day,
+It took 84 seconds and printed this ([full replies](../showcase/results/local_compare.json); 198 seconds the day before,
 with the same votes):
 
 ```text

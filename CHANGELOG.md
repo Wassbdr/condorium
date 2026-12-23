@@ -30,6 +30,10 @@
 - `panel coach` keeps every accepted diff when two of them change the same file.
 - Every command defaults to the same model, the one of `panel compare`.
 - `panel compare` prints the scores by criterion.
+- Two proposals with the same text are refused before any call. So are an unknown idea source and an unknown language.
+- `panel tournament` prints which generator wrote each idea. It printed "?" for all of them.
+- A quote of three letters or fewer no longer counts as evidence. When a reviewer computed the number that breaks a limit, the output says that it was not checked.
+- The messages about a missing extra give a command that works, `panel history` prints whole identifiers, and a setting that is not a number is named.
 - plotly moved to the `report` extra, which `panel report` and `panel dashboard` need.
 
 ## 0.1.0

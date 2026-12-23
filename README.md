@@ -6,11 +6,26 @@ You have two or more proposals (project pitches, bids, design documents) and a l
 
 For a quick opinion, one call to one model is enough and costs about a quarter of the tokens. For hundreds of items, take [pairsort](https://github.com/ericflo/pairsort). [More cases](#when-to-use-something-else).
 
-It also has a second mode, `panel eval`, that criticises a single idea in two rounds and shows where the reviewers disagree.
+This is what `panel compare` prints. It is a real run on [two short examples](examples/pilot-a.md), with a 3B model on a laptop CPU ([replies](showcase/results/local_compare.json)):
 
-![Replay of a recorded run of panel eval: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
+```text
+Winner: Proposal A (only 1 of 3 reviewers gave a usable vote)
+Debate: no
 
-*A real run of `panel eval`, recorded on 2026-12-22 with `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b`. No model is called during the replay. [What this run shows, and does not](#known-limitations).*
+Blind votes
+  judge: abstain
+  skeptic: a
+    Proposal B: "skip baseline measurements to give staff more time for deployment"
+  scientist: abstain
+
+Scores out of 5, Proposal A/Proposal B, by judge, skeptic, scientist
+  feasibility: -, 5/1, 5/1
+  measurement: -, 3/2, 5/1
+
+Model calls: 3, tokens: 1,276
+```
+
+The result is weak, and the first line says so: two reviewers out of three did not quote the text exactly, so their votes do not count.
 
 ## Try it
 
@@ -47,7 +62,7 @@ export CONDORIUM_MODEL=ollama/llama3      # local model: no key, no text sent to
 export CONDORIUM_LLM_TIMEOUT=600          # with a local model: seconds allowed per call
 ```
 
-A local model on a CPU is slow, and the default limit is 90 seconds per call. The run below (llama.cpp) had the limit at 600 and took 84 seconds in all.
+A local model on a CPU is slow, and the default limit is 90 seconds per call. The run at the top of this page (llama.cpp) had the limit at 600 and took 84 seconds in all.
 
 **3. Compare.** Files or quoted text both work.
 
@@ -59,26 +74,15 @@ panel rank a.md b.md c.md --rubric rubric.yaml --max-calls 40   # every pair, th
 
 Is there a hard limit, such as a maximum cost? Give it with `--brief "The pilot must cost no more than 5,000 USD."`. The code then compares the numbers itself, and a proposal over the limit loses when two reviewers report it. Without `--brief`, limits are read only from an opening paragraph that both texts share.
 
-This is a real output, on [two short examples](examples/pilot-a.md), with a 3B model on a laptop CPU ([replies](showcase/results/local_compare.json)). It is a weak one, and the first line says so: two reviewers out of three did not quote the text exactly, so their votes do not count.
-
-```text
-Winner: Proposal A (only 1 of 3 reviewers gave a usable vote)
-Debate: no
-
-Blind votes
-  judge: abstain
-  skeptic: a
-    Proposal B: "skip baseline measurements to give staff more time for deployment"
-  scientist: abstain
-
-Scores out of 5, Proposal A/Proposal B, by judge, skeptic, scientist
-  feasibility: -, 5/1, 5/1
-  measurement: -, 3/2, 5/1
-
-Model calls: 3, tokens: 1,276
-```
-
 The [tutorial](docs/tutorial.md) covers batches, JSON output, the Python API, the local model setup and the limit on calls.
+
+## The second mode: criticise one idea
+
+`panel eval "your idea"` has reviewers score a single idea in two rounds, and shows where they disagree. `panel demo` replays the runs below.
+
+![Replay of a recorded run of panel eval: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
+
+*A real run of `panel eval`, recorded on 2026-12-22 with `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b`. No model is called during the replay. [What this run shows, and does not](#known-limitations).*
 
 ## When to use something else
 

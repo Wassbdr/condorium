@@ -37,7 +37,3 @@ def strip_victory_clues(text: str) -> str:
     cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     return cleaned.strip(" \n.-—")
-
-
-def has_leak(text: str) -> bool:
-    return any(p.search(text or "") for p in _COMPILED)

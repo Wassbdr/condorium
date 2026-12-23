@@ -1,8 +1,9 @@
 import json
 
 import pytest
+from conftest import has_leak
 
-from condorium.bench.antileak import has_leak, strip_victory_clues
+from condorium.bench.antileak import strip_victory_clues
 from condorium.bench.pairs import build_pairs
 
 

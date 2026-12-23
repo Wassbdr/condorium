@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import replace
+from pathlib import Path
 
 from .compare import (
     MODEL,
@@ -41,6 +42,22 @@ def size_warning(*texts: str) -> str | None:
         return None
     return (f"Warning: {words:,} words to send in each request. A model with a small context "
             "will refuse them, and a paid one bills them every time.")
+
+
+class BinaryFile(ValueError):
+    """A file that holds something other than text."""
+
+
+def read_text_file(path: Path, label: str) -> str:
+    try:
+        data = path.read_bytes()
+        # PDF and zip (DOCX, ODT) signatures: such a file can still decode as text
+        if data.startswith((b"%PDF", b"PK\x03\x04")) or b"\0" in data:
+            raise BinaryFile(f"{label} {path} is not a text file. Convert it to plain text first "
+                             "(PDF and DOCX are not read).")
+        return data.decode("utf-8").replace("\r\n", "\n")
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(f"Cannot read {label} {path}. Supply a readable UTF-8 file.") from exc
 
 
 def comparison_model(model: str | None = None) -> str:

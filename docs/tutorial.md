@@ -35,7 +35,8 @@ panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-ru
 ```
 
 You can also pass quoted inline text. Use `--text` when that text resembles
-a path, such as a sentence that ends in `.md`. Omit `--rubric` to use
+a path, such as a sentence that ends in `.md`, or a single word with a slash or
+an extension. Files must be plain text: convert a PDF or a DOCX first. Omit `--rubric` to use
 the default proposal rubric. To paste proposals and edit a rubric in a
 browser, install the `ui` extra and open the Compare tab in `panel ui`.
 Use `--brief 'The pilot must cost no more than $500.'` (or the optional shared

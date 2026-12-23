@@ -6,7 +6,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DEFAULT_MODEL = "anthropic/claude-sonnet-4-6"
+# one default for every command, so that one key is enough
+DEFAULT_MODEL = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
 
 COMMITTEE_GENERAL = ["judge", "believer", "scientist_eval", "skeptic", "investor", "strategist"]
 COMMITTEE_HACKATHON = COMMITTEE_GENERAL + ["jury"]

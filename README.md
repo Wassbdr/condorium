@@ -39,7 +39,7 @@ criteria:
 
 ```bash
 # one of these
-export NVIDIA_NIM_API_KEY=...             # default model of compare and rank
+export NVIDIA_NIM_API_KEY=...             # default model of every command
 export CONDORIUM_MODEL=openai/MODEL_NAME OPENAI_API_KEY=...
 export CONDORIUM_MODEL=ollama/llama3      # local model: no key, no text sent to a provider
 export CONDORIUM_LLM_TIMEOUT=600          # with a local model: seconds allowed per call

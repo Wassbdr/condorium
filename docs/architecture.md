@@ -62,7 +62,8 @@ scientific verdicts `grounded`, `neutral` and `debunked`, and synthesis
 verdicts `GO`, `ITERATE` and `PIVOT`.
 
 All model calls go through LiteLLM. `CONDORIUM_MODEL` selects the model and
-defaults to `anthropic/claude-sonnet-4-6`.
+defaults to
+`nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` for every command.
 
 `SETTINGS.root` uses `CONDORIUM_HOME` when set, then the working directory if
 it contains `agents/committee/`, then the source checkout if it contains

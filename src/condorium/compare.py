@@ -14,11 +14,12 @@ from dataclasses import asdict, dataclass, field, replace
 from threading import Lock
 from typing import Literal, cast
 
+from .config import DEFAULT_MODEL
 from .llm import complete_text, parse_json, usage_meter
 from .prompts import load_prompt, render
 from .rubric import Item, RubricData, Side, opposite
 
-MODEL = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
+MODEL = DEFAULT_MODEL
 TEMPERATURE = 0.7
 MAX_TOKENS = 384
 ROLES = ("judge", "skeptic", "scientist")

@@ -318,14 +318,22 @@ _next_slot = 0.0
 _next_model_slot: dict[str, float] = {}
 
 
+def _env_number(name: str, default: float) -> float:
+    value = os.environ.get(name)
+    try:
+        return float(value) if value else default
+    except ValueError:
+        raise ValueError(f"{name} must be a number, not {value!r}.") from None
+
+
 def _spend_call(model: str) -> None:
     """Budget guard (CONDORIUM_MAX_CALLS), client-side pacing (CONDORIUM_RPM)
     and an optional append-only ledger of every attempt (CONDORIUM_CALL_LOG)."""
     global _calls_made, _next_slot
-    limit = os.environ.get("CONDORIUM_MAX_CALLS")
-    rpm = float(os.environ.get("CONDORIUM_RPM") or 15)
+    limit = _env_number("CONDORIUM_MAX_CALLS", 0)
+    rpm = _env_number("CONDORIUM_RPM", 15)
     model_key = re.sub(r"[^A-Z0-9]", "_", model.upper())
-    model_rpm = float(os.environ.get(f"CONDORIUM_RPM_{model_key}") or 0)
+    model_rpm = _env_number(f"CONDORIUM_RPM_{model_key}", 0)
     with _calls_lock:
         budget = _budget.get()
         if budget and budget.rate_limited:
@@ -334,8 +342,8 @@ def _spend_call(model: str) -> None:
             raise CallBudgetExceeded(f"Live call limit of {budget.limit} reached")
         if budget and budget.successes_left is not None and budget.successes_left <= 0:
             raise CallBudgetExceeded("Successful live call budget reached")
-        if limit and _calls_made >= int(limit):
-            raise CallBudgetExceeded(f"CONDORIUM_MAX_CALLS={limit} reached")
+        if limit and _calls_made >= limit:
+            raise CallBudgetExceeded(f"CONDORIUM_MAX_CALLS={limit:g} reached")
         wait = max(_next_slot if rpm > 0 else 0.0,
                    _next_model_slot.get(model, 0.0) if model_rpm > 0 else 0.0) - time.monotonic()
         if wait > 0:

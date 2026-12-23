@@ -19,6 +19,8 @@ from .config import SETTINGS
 from .display import console, show_evaluation, show_prefilter, show_ranking
 from .llm import UnreadableReply
 
+GENERATORS = ("hackathon", "scientist", "historian")
+
 app = typer.Typer(help="Choose between written proposals with your own criteria, and check every "
                        "reason in the text.",
                   no_args_is_help=True, pretty_exceptions_show_locals=False)
@@ -45,6 +47,23 @@ def _root(
 def _fail(message: object) -> typer.Exit:
     typer.echo(f"Error: {message}", err=True)
     return typer.Exit(1)
+
+
+def _missing_extra(name: str) -> typer.Exit:
+    return _fail(f'this needs the {name} extra: uv tool install --force "condorium[{name}] @ '
+                 'git+https://github.com/Wassbdr/condorium"')
+
+
+def _check_lang(lang: str) -> None:
+    if lang != "en" and not (SETTINGS.agents_dir / lang / "committee").is_dir():
+        raise _fail(f"there are no prompts in {lang!r}. The languages are en, fr.")
+
+
+def _check_sources(sources: list[str]) -> None:
+    unknown = [source for source in sources if source not in GENERATORS]
+    if unknown or not sources:
+        raise _fail(f"no idea source named {', '.join(unknown) or 'at all'}. "
+                    f"The sources are {', '.join(GENERATORS)}.")
 
 
 def _check_mode(mode: str) -> None:
@@ -76,7 +95,7 @@ def _viz():
     except ModuleNotFoundError as exc:
         if (exc.name or "").split(".")[0] != "plotly":
             raise
-        raise _fail('install the report extra: pip install "condorium[report]"') from None
+        raise _missing_extra("report") from None
     return viz
 
 
@@ -152,7 +171,10 @@ def _show_results(result: dict) -> None:
         except FileNotFoundError:
             show_evaluation(record)
     if result.get("ranking"):
-        show_ranking(result, result.get("evaluations", []))
+        from .graph.build import provenances
+
+        evaluations = result.get("evaluations", [])
+        show_ranking({**result, "provenances": provenances(evaluations)}, evaluations)
     if result.get("run_id"):
         console.print(f"[dim]run saved: evaluations/{result['run_id']}/run.json[/dim]")
 
@@ -170,6 +192,7 @@ def eval(
 ):
     """Evaluate one idea with the full committee (2 rounds + synthesis)."""
     _check_mode(mode)
+    _check_lang(lang)
     raw = _read_input(file) if file else (idea or "")
     if not raw.strip():
         raise typer.BadParameter("give an idea inline or via --file")
@@ -200,6 +223,8 @@ def generate(
 ):
     """Generate ideas from ONE source, pre-filter, evaluate the survivors."""
     _check_mode(mode)
+    _check_lang(lang)
+    _check_sources([source])
     run_id = traces.new_id("run", f"gen-{source}")
     result = _run_graph({
         "command": "generate", "sources": [source], "mode": mode, "theme": theme,
@@ -225,13 +250,16 @@ def tournament(
 ):
     """Multiple generators -> pre-filter -> committee (provenance masked) -> Clerk ranking."""
     _check_mode(mode)
+    _check_lang(lang)
+    chosen = [s.strip() for s in sources.split(",") if s.strip()]
+    _check_sources(chosen)
     ctx = _read_input(context) if context else ""
     if not os.environ.get("CONDORIUM_CACHE"):
         console.print("[dim]tip: set CONDORIUM_CACHE to a directory so that re-running "
                       "this command does not bill identical requests twice[/dim]")
     run_id = traces.new_id("run", "tournament")
     result = _run_graph({
-        "command": "tournament", "sources": [s.strip() for s in sources.split(",") if s.strip()],
+        "command": "tournament", "sources": chosen,
         "mode": mode, "theme": theme, "duration": duration, "context": ctx,
         "official_criteria": criteria, "constraints": constraints,
         "n_ideas": n, "top": top, "lang": lang, "run_id": run_id,
@@ -275,7 +303,8 @@ def history():
     from rich.table import Table
 
     table = Table(title="Evaluations")
-    for col in ("eval id", "idea", "mode", "verdict"):
+    table.add_column("eval id", no_wrap=True)  # whole, to paste into `panel show`
+    for col in ("idea", "mode", "verdict"):
         table.add_column(col)
     for rec in traces.list_evals():
         table.add_row(rec.get("eval_id", "?"), rec.get("idea", {}).get("title", "?"),
@@ -334,8 +363,7 @@ def ui(port: int = typer.Option(7860, help="Port"),
 
         app_ = build_app()
     except ImportError:
-        console.print('[red]install the UI extra: pip install "condorium[ui]"[/red]')
-        raise typer.Exit(1) from None
+        raise _missing_extra("ui") from None
     app_.queue().launch(server_name=host, server_port=port, share=share)
 
 

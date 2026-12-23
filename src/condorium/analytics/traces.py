@@ -49,7 +49,7 @@ def read_trace(path: Path) -> dict:
     except (OSError, ValueError) as exc:
         raise TraceError(f"Cannot read {path} as a trace. Give a trace.json file written by "
                          "`panel eval`.") from exc
-    if not isinstance(record, dict) or not record:
+    if not isinstance(record, dict) or not record.keys() & {"idea", "round1", "synthesis"}:
         raise TraceError(f"{path} is not an evaluation trace.")
     return record
 

@@ -83,9 +83,12 @@ def compare(
     token usage. A review records a role's preference and checked evidence.
     The winner is None when no reviewer gave a usable vote.
     Pass a shared problem statement or hard constraints in `brief` when they
-    are not already present in both items or the rubric.
+    are not already present in both items or the rubric. Two items with the
+    same text raise ValueError before any model call.
     """
-    result = _compare(item_from_value(a, "A"), item_from_value(b, "B"), rubric.data(),
+    first, second = item_from_value(a, "A"), item_from_value(b, "B")
+    check_different(first, second)
+    result = _compare(first, second, rubric.data(),
                       model=comparison_model(model), temperature=temperature, seed=seed,
                       variant_id=variant_id, brief=brief)
     return result if result.usable_reviewers else replace(result, winner=None)
@@ -100,6 +103,11 @@ def item_from_value(value: object, label: str) -> Item:
     if not isinstance(text, str) or not text.strip():
         raise ValueError(f"{field} is empty: give it some text.")
     return {"title": _line(entry["title"], f"{field}.title"), "text": text}
+
+
+def check_different(a: Item, b: Item) -> None:
+    if a["text"].split() == b["text"].split():
+        raise ValueError("The two proposals have the same text: there is nothing to compare.")
 
 
 def comparison_error(exc: Exception, model: str) -> str | None:

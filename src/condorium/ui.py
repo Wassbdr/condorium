@@ -155,7 +155,7 @@ def build_app():
             play.click(lambda name: (yield from replay(traces[name])), choice, replay_out)
         with gr.Tab("Live"):
             gr.Markdown(f"Model: `{SETTINGS.model}` (set `CONDORIUM_MODEL` and the provider "
-                        "key, e.g. `ANTHROPIC_API_KEY` or `NVIDIA_NIM_API_KEY`).")
+                        "key; the default model needs `NVIDIA_NIM_API_KEY`).")
             title = gr.Textbox(label="Title", value="Compost Courier")
             text = gr.Textbox(label="Idea", lines=4, value=(
                 "Restaurants hand food scraps to community gardens; a driver app batches "

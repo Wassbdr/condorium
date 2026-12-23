@@ -153,3 +153,11 @@ def test_a_huge_text_is_announced_before_it_is_sent(sandbox, monkeypatch, tmp_pa
     assert "Warning" not in result.output
     assert "Warning: 20,002 words" in ui.run_comparison(
         huge.read_text(), "B", "name: R\ncriteria:\n  - name: c\n    description: C.\n")
+
+
+def test_every_command_starts_from_the_same_default_model(monkeypatch):
+    from condorium import comparison
+    from condorium.compare import MODEL
+
+    monkeypatch.delenv("CONDORIUM_MODEL", raising=False)
+    assert Settings().model == comparison.comparison_model() == MODEL

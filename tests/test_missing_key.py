@@ -25,7 +25,7 @@ assert "litellm" not in sys.modules, "litellm was imported"
 
 @pytest.mark.parametrize("args, variable", [
     (["compare", "A", "B"], "NVIDIA_NIM_API_KEY"),
-    (["eval", "an idea", "--no-interview"], "ANTHROPIC_API_KEY"),
+    (["eval", "an idea", "--no-interview"], "NVIDIA_NIM_API_KEY"),
 ])
 def test_no_key_means_no_import_and_no_connection(sandbox, args, variable):
     env = {"PATH": os.environ["PATH"], "HOME": str(sandbox), "CONDORIUM_HOME": str(sandbox),

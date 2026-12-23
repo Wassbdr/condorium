@@ -51,7 +51,7 @@ From the example file [`01-transit-copilot.json`](../fixtures/illustrative/01-tr
 
 ## Commands and pipeline
 
-Models are called through [LiteLLM](https://docs.litellm.ai/docs/providers), so you can use Anthropic, OpenAI, Mistral, NVIDIA NIM or a local Ollama model. The defaults differ: `panel compare` uses `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (needs `NVIDIA_NIM_API_KEY`), while `panel eval`, `panel tournament` and the Live tab of the web app use `anthropic/claude-sonnet-4-6` (needs `ANTHROPIC_API_KEY`). Set `CONDORIUM_MODEL` (for example `ollama/llama3`) to use one model everywhere. `panel eval` accepts `--lang fr` for French prompts.
+Models are called through [LiteLLM](https://docs.litellm.ai/docs/providers), so you can use Anthropic, OpenAI, Mistral, NVIDIA NIM or a local Ollama model. Every command and the web app default to `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (needs `NVIDIA_NIM_API_KEY`). Set `CONDORIUM_MODEL` (for example `ollama/llama3`) to use another one. `panel eval` accepts `--lang fr` for French prompts.
 
 ```bash
 panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml

@@ -14,9 +14,10 @@ from rich.prompt import Confirm, IntPrompt, Prompt
 from . import __version__
 from .analytics import traces
 from .compare_cli import compare_command, rank_command
-from .comparison import comparison_error
+from .comparison import comparison_error, size_warning
 from .config import SETTINGS
 from .display import console, show_evaluation, show_prefilter, show_ranking
+from .llm import UnreadableReply
 
 app = typer.Typer(help="A calibrated idea committee: no flattery, no lazy rejection.",
                   no_args_is_help=True, pretty_exceptions_show_locals=False)
@@ -43,6 +44,13 @@ def _root(
 def _fail(message: object) -> typer.Exit:
     typer.echo(f"Error: {message}", err=True)
     return typer.Exit(1)
+
+
+def _read_input(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        raise _fail(f"cannot read {path}. Supply a readable UTF-8 file.") from None
 
 
 def _saved(eval_id: str) -> dict:
@@ -107,8 +115,9 @@ def _run_graph(initial: dict, thread_id: str) -> dict:
             answer = _answer_interrupt(result["__interrupt__"][0].value or {})
             result = graph.invoke(Command(resume=answer), config)
     except Exception as exc:
-        # provider and key problems get one line; anything else keeps its traceback
-        message = None if isinstance(exc, ValueError) else comparison_error(exc, SETTINGS.model)
+        # model, provider and key problems get one line; anything else keeps its traceback
+        ours = isinstance(exc, ValueError) and not isinstance(exc, UnreadableReply)
+        message = None if ours else comparison_error(exc, SETTINGS.model)
         if message is None:
             raise
         typer.echo(f"Error: {message}", err=True)
@@ -140,9 +149,11 @@ def eval(
     lang: str = typer.Option("en", help="Prompt language (en, fr)"),
 ):
     """Evaluate one idea with the full committee (2 rounds + synthesis)."""
-    raw = file.read_text(encoding="utf-8") if file else (idea or "")
+    raw = _read_input(file) if file else (idea or "")
     if not raw.strip():
         raise typer.BadParameter("give an idea inline or via --file")
+    if warning := size_warning(raw):
+        typer.echo(warning, err=True)
     run_id = traces.new_id("run", "eval")
     result = _run_graph({
         "command": "eval", "mode": mode, "raw_input": raw,
@@ -191,7 +202,7 @@ def tournament(
     lang: str = typer.Option("en"),
 ):
     """Multiple generators -> pre-filter -> committee (provenance masked) -> Clerk ranking."""
-    ctx = context.read_text(encoding="utf-8") if context else ""
+    ctx = _read_input(context) if context else ""
     if not os.environ.get("CONDORIUM_CACHE"):
         console.print("[dim]tip: set CONDORIUM_CACHE to a directory so that re-running "
                       "this command does not bill identical requests twice[/dim]")
@@ -336,6 +347,8 @@ def bench(
     committee vs single judge (`--versus`)."""
     if ctx.invoked_subcommand is not None:
         return
+    if dataset and not dataset.is_file():
+        raise _fail(f"no file named {dataset}.")
     if versus:
         from .bench.versus import readme_table as versus_table
         from .bench.versus import run_versus

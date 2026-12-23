@@ -493,9 +493,12 @@ def coach(dry_run: bool = typer.Option(False, "--dry-run",
         if dry_run:
             continue
         if Confirm.ask("Apply this diff?", default=False):
-            coach_mod.apply_proposal(p)
-            accepted += 1
-            console.print("[green]applied + journaled in agents/CHANGELOG.md[/green]")
+            if coach_mod.apply_proposal(p):
+                accepted += 1
+                console.print("[green]applied + journaled in agents/CHANGELOG.md[/green]")
+            else:
+                console.print("[yellow]not applied: the rule it quotes is no longer in the "
+                              "file[/yellow]")
         else:
             console.print("[yellow]skipped[/yellow]")
     if dry_run:

@@ -25,10 +25,28 @@ from .compare import (
 )
 from .compare import compare as _compare
 from .config import BUNDLED_DIR, SETTINGS
-from .llm import CallBudgetExceeded, MissingAPIKey, OfflineCacheMiss, is_rate_limit
+from .llm import (
+    CallBudgetExceeded,
+    MissingAPIKey,
+    OfflineCacheMiss,
+    UnreadableReply,
+    is_rate_limit,
+)
 
 __all__ = ["Comparison", "Criterion", "Evidence", "Item", "Review", "Rubric", "Violation",
            "Winner", "compare"]
+
+# above this, a small model refuses the request and a paid one costs noticeably more
+HUGE_WORDS = 20_000
+
+
+def size_warning(*texts: str) -> str | None:
+    """A line to print before sending texts this long, or None."""
+    words = sum(len(text.split()) for text in texts)
+    if words <= HUGE_WORDS:
+        return None
+    return (f"Warning: {words:,} words to send in each request. A model with a small context "
+            "will refuse them, and a paid one bills them every time.")
 
 
 def _mapping(value: object, keys: set[str], field: str) -> Mapping[str, object]:
@@ -175,6 +193,9 @@ def comparison_error(exc: Exception, model: str) -> str | None:
     if isinstance(exc, CallBudgetExceeded):
         return (f"{exc}. Set a higher limit to continue; with CONDORIUM_CACHE set, finished "
                 "calls are not sent again.")
+    if isinstance(exc, UnreadableReply):
+        return (f"{model} gave a reply that is not the JSON asked for, twice. Run again, "
+                "or use a larger model.")
     if isinstance(exc, (ValueError, MissingAPIKey)):
         return str(exc)
     kind = type(exc).__name__
@@ -188,6 +209,16 @@ def comparison_error(exc: Exception, model: str) -> str | None:
         return f"Authentication failed for {model}. Set or check {_provider_key(model)}, then retry."
     if is_rate_limit(exc):
         return f"{model} is rate limited. Wait and retry with the same CONDORIUM_CACHE."
+    if kind in {"Timeout", "APITimeoutError"}:
+        return (f"{model} did not reply in time. Set CONDORIUM_LLM_TIMEOUT to more than "
+                f"{SETTINGS.llm_timeout} seconds, then retry.")
+    if kind == "ContextWindowExceededError" or any(
+            words in detail for words in ("context length", "context window", "context size")):
+        return (f"The text is too long for {model}. Shorten it, or use a model with a larger "
+                "context.")
+    if "connection refused" in detail or "connection error" in detail:
+        return (f"Cannot reach {model}: no server answered. Start the local server or check "
+                "its address and your network.")
     if provider_error:
         code = f" (HTTP {status})" if isinstance(status, int) else ""
         return f"Request to {model} failed{code}. Check the model ID and provider configuration."

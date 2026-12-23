@@ -1,7 +1,7 @@
 import pytest
 from typer.testing import CliRunner
 
-from condorium import cli, llm
+from condorium import cli, llm, ui
 from condorium.config import SETTINGS, Settings
 
 
@@ -76,3 +76,80 @@ def test_a_setting_that_is_not_a_number_is_named(monkeypatch):
     monkeypatch.setenv("CONDORIUM_LLM_TIMEOUT", "600")
     monkeypatch.setenv("CONDORIUM_LLM_RETRIES", "0")
     assert (Settings().llm_timeout, Settings().llm_retries) == (600, 0)
+
+
+def _failing(name, message, status):
+    """An exception shaped like the LiteLLM one: same class name, message and status."""
+    kind = type(name, (Exception,), {"__module__": "litellm.exceptions", "status_code": status})
+
+    def fail(*args, **kwargs):
+        raise kind(message)
+
+    return fail
+
+
+def _one_line(result):
+    assert result.exit_code == 1, result.output
+    assert result.stderr.startswith("Error: ") and len(result.stderr.splitlines()) == 1, result.output
+    return result.stderr
+
+
+@pytest.mark.parametrize("name, message, status, expected", [
+    ("ContextWindowExceededError", "This model's maximum context length is 8192 tokens.", 400,
+     "too long for"),
+    ("BadRequestError", "the request exceeds the available context size", 400, "too long for"),
+    ("Timeout", "Read timed out.", 408, "CONDORIUM_LLM_TIMEOUT"),
+    ("InternalServerError", "Hosted_vllmException - [Errno 111] Connection refused", 500,
+     "no server answered"),
+    ("APIConnectionError", "OllamaException - [Errno 111] Connection refused", 500,
+     "no server answered"),
+    ("InternalServerError", "OpenAIException - Connection error.", 500, "no server answered"),
+    ("InternalServerError", "internal error", 500, "HTTP 500"),
+])
+def test_each_model_failure_has_its_own_line(sandbox, monkeypatch, name, message, status, expected):
+    monkeypatch.setattr(llm, "_completion", _failing(name, message, status))
+    monkeypatch.setattr(llm.time, "sleep", lambda seconds: None)
+    for args in (["compare", "A", "B"], ["eval", "an idea", "--no-interview"]):
+        assert expected in _one_line(CliRunner().invoke(cli.app, args))
+
+
+@pytest.mark.parametrize("reply", ["", "I like it.", "[1, 2]"])
+def test_eval_with_an_unreadable_reply_prints_one_line(sandbox, monkeypatch, reply):
+    monkeypatch.setattr(llm, "_completion", lambda **kwargs: reply)
+    result = CliRunner().invoke(cli.app, ["eval", "an idea", "--no-interview"])
+    assert "not the JSON asked for" in _one_line(result)
+
+
+@pytest.mark.parametrize("args", [["eval", "--file", "absent.md"],
+                                  ["tournament", "--context", "absent.txt"],
+                                  ["bench", "--dataset", "absent.csv"],
+                                  ["bench", "--sycophancy", "--dataset", "absent.csv"],
+                                  ["bench", "--versus", "--dataset", "absent.csv"]])
+def test_an_absent_input_file_is_one_line(sandbox, args):
+    assert args[-1] in _one_line(CliRunner().invoke(cli.app, args))
+
+
+def test_the_provider_library_keeps_quiet(monkeypatch):
+    import litellm
+
+    monkeypatch.setattr(litellm, "suppress_debug_info", False)
+    monkeypatch.setattr(litellm, "completion", _failing("APIError", "boom", 500))
+    with pytest.raises(Exception, match="boom"):
+        llm._completion(model="openai/x", messages=[], timeout=1)
+    assert litellm.suppress_debug_info is True
+
+
+def test_a_huge_text_is_announced_before_it_is_sent(sandbox, monkeypatch, tmp_path):
+    order = []
+    monkeypatch.setattr(llm, "_completion", lambda **kwargs: order.append("sent") or "{}")
+    huge = tmp_path / "huge.md"
+    huge.write_text("word " * 20_001)
+    for args in (["compare", str(huge), "B"], ["rank", str(huge), "B", "C"],
+                 ["eval", "--file", str(huge), "--no-interview"]):
+        result = CliRunner().invoke(cli.app, args)
+        assert "words" in result.stderr and "20,00" in result.stderr, args
+        assert result.stderr.startswith("Warning:"), args
+    result = CliRunner().invoke(cli.app, ["compare", "A", "B"])
+    assert "Warning" not in result.output
+    assert "Warning: 20,002 words" in ui.run_comparison(
+        huge.read_text(), "B", "name: R\ncriteria:\n  - name: c\n    description: C.\n")

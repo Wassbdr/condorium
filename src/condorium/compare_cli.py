@@ -19,6 +19,7 @@ from .comparison import (
     comparison_model,
     format_comparison,
     item_from_value,
+    size_warning,
 )
 from .config import SETTINGS
 from .llm import call_budget, usage_meter
@@ -103,6 +104,8 @@ def compare_command(
         criteria = Rubric.default() if rubric is None else Rubric.load(rubric)
         with call_budget(max_calls):
             for index, (pair_id, first, second) in enumerate(pairs, 1):
+                if warning := size_warning(first["text"], second["text"], brief):
+                    typer.echo(warning, err=True)
                 result = compare(first, second, criteria, model=selected_model, brief=brief)
                 if json_output:
                     data = asdict(result)
@@ -166,6 +169,9 @@ def rank_command(
     except ValueError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from None
+    longest = sorted((item["text"] for item in items), key=lambda t: len(t.split()))[-2:]
+    if warning := size_warning(*longest, brief):
+        typer.echo(warning, err=True)
     planned = len(items) * (len(items) - 1) // 2
     needed = ranking.max_calls_needed(items, brief)
     cap = f" This run stops at {max_calls} calls." if max_calls is not None else ""

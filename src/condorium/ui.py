@@ -19,6 +19,7 @@ from .comparison import (
     comparison_model,
     default_rubric_path,
     format_comparison,
+    size_warning,
 )
 from .config import SETTINGS
 from .display import (
@@ -128,7 +129,9 @@ def run_comparison(a: str, b: str, rubric_text: str, brief: str = "") -> str:
     model = comparison_model()
     try:
         criteria = Rubric.from_yaml(rubric_text)
-        return format_comparison(compare(a, b, criteria, model=model, brief=brief))
+        output = format_comparison(compare(a, b, criteria, model=model, brief=brief))
+        warning = size_warning(a, b, brief)
+        return f"{warning}\n\n{output}" if warning else output
     except Exception as exc:
         error = comparison_error(exc, model)
         if error is None:
@@ -164,7 +167,8 @@ def build_app():
                 try:
                     yield from live(t, x, m)
                 except Exception as exc:  # surface provider/key errors in the page
-                    yield f"**Live run failed:** `{type(exc).__name__}: {str(exc)[:500]}`"
+                    message = comparison_error(exc, SETTINGS.model) or type(exc).__name__
+                    yield f"**Live run failed:** {message}"
 
             go.click(run_live, [title, text, mode], live_out)
         with gr.Tab("Compare"):

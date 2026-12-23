@@ -254,6 +254,8 @@ def _completion(*, model: str, messages: list[dict], timeout: int, **kwargs: Any
     os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
     import litellm
 
+    # it prints help banners on every failure; the caller reports one line instead
+    litellm.suppress_debug_info = True
     if model.startswith("nvidia_nim/"):
         if ("api_key" not in kwargs and not os.environ.get("NVIDIA_NIM_API_KEY")
                 and (key := os.environ.get("NIM_API_KEY"))):
@@ -429,6 +431,10 @@ def complete_text(
 _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.MULTILINE)
 
 
+class UnreadableReply(ValueError):
+    """The model replied with something other than the JSON asked for."""
+
+
 def parse_json(raw: str) -> dict | list:
     """Strip markdown fences and surrounding prose, then parse."""
     text = _FENCE_RE.sub("", raw).strip()
@@ -444,7 +450,7 @@ def parse_json(raw: str) -> dict | list:
                 return json.loads(text[start : end + 1])
             except json.JSONDecodeError:
                 continue
-    raise ValueError(f"unparseable JSON from model: {raw[:200]!r}")
+    raise UnreadableReply(f"unparseable JSON from model: {raw[:200]!r}")
 
 
 def complete_json(
@@ -457,16 +463,23 @@ def complete_json(
     seed: int | None = None,
     max_tokens: int | None = None,
     **provider_params: Any,
-) -> dict | list:
-    """Call the model expecting strict JSON; on parse failure, retry once."""
+) -> dict:
+    """Call the model expecting a JSON object; on parse failure, retry once."""
     options = dict(provider_params, model=model, timeout=timeout, temperature=temperature,
                    seed=seed, max_tokens=max_tokens)
     raw = complete_text(system, user, **options)
     try:
-        return parse_json(raw)
+        return _parse_object(raw)
     except ValueError:
         retry_user = (
             f"{user}\n\nYour previous reply was not valid JSON:\n{raw[:1500]}\n"
             "Reply again with ONLY the JSON object, no prose, no code fences."
         )
-        return parse_json(complete_text(system, retry_user, **options))
+        return _parse_object(complete_text(system, retry_user, **options))
+
+
+def _parse_object(raw: str) -> dict:
+    data = parse_json(raw)
+    if not isinstance(data, dict):
+        raise UnreadableReply(f"not a JSON object from model: {raw[:200]!r}")
+    return data

@@ -6,6 +6,7 @@ import json
 import re
 import shlex
 from dataclasses import asdict
+from itertools import combinations
 from pathlib import Path
 from typing import Annotated
 
@@ -27,6 +28,7 @@ from .comparison import (
     size_warning,
 )
 from .config import SETTINGS
+from .estimate import estimate
 from .llm import call_budget, usage_meter
 
 # ".pdf" or ".docx", not the decimal part of "3.5"
@@ -82,6 +84,8 @@ def _batch_pairs(path: Path) -> list[tuple[str | None, Item, Item]]:
 
 MaxCalls = Annotated[int | None, typer.Option(
     "--max-calls", min=1, help="Stop before sending more model calls than this (retries count).")]
+EstimateOnly = Annotated[bool, typer.Option(
+    "--estimate", help="Print the number of calls and tokens, and send nothing.")]
 
 
 def compare_command(
@@ -95,6 +99,7 @@ def compare_command(
     text: Annotated[bool, typer.Option("--text", help="Treat both arguments as literal text.")] = False,
     brief: Annotated[str, typer.Option(help="Shared problem or constraints as text.")] = "",
     max_calls: MaxCalls = None,
+    estimate_only: EstimateOnly = False,
 ) -> None:
     """Compare two proposals against a rubric, or evaluate a batch of pairs."""
     selected_model = comparison_model(model)
@@ -112,6 +117,9 @@ def compare_command(
                 raise ValueError("Supply two item arguments or use --batch PAIRS.jsonl.")
             pairs = [(None, _argument(a, "A", literal=text)[1], _argument(b, "B", literal=text)[1])]
         criteria = Rubric.default() if rubric is None else Rubric.load(rubric)
+        if estimate_only:
+            typer.echo(estimate([(first, second) for _, first, second in pairs], criteria, brief))
+            return
         with call_budget(max_calls):
             for index, (pair_id, first, second) in enumerate(pairs, 1):
                 if warning := size_warning(first["text"], second["text"], brief):
@@ -178,6 +186,7 @@ def rank_command(
     text: Annotated[bool, typer.Option("--text", help="Treat the arguments as literal text.")] = False,
     brief: Annotated[str, typer.Option(help="Shared problem or constraints as text.")] = "",
     max_calls: MaxCalls = None,
+    estimate_only: EstimateOnly = False,
 ) -> None:
     """Rank proposals: compare every pair; a win is 1 point, a tie 0.5. Not measured."""
     selected_model = comparison_model(model)
@@ -188,6 +197,9 @@ def rank_command(
     except ValueError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from None
+    if estimate_only:
+        typer.echo(estimate(combinations(items, 2), criteria, brief))
+        return
     longest = sorted((item["text"] for item in items), key=lambda t: len(t.split()))[-2:]
     if warning := size_warning(*longest, brief):
         typer.echo(warning, err=True)

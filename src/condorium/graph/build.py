@@ -109,7 +109,6 @@ def route_to_evaluations(state: PanelState) -> list[Send]:
             "custom_criteria": state.get("custom_criteria", ""),
             "lang": state.get("lang", "en"),
             "interactive": state.get("interactive", False) and not mask,
-            "mask_provenance": mask,
             "eval_id": f"{idea['id']}",
             "_provenance": idea.get("provenance"),  # kept outside the committee's view
         }))
@@ -155,6 +154,11 @@ def clerk_node(state: PanelState) -> dict:
     return {"ranking": ranking if isinstance(ranking, dict) else {}}
 
 
+def provenances(evaluations: list[dict]) -> dict:
+    """Which generator wrote each evaluated idea."""
+    return {e.get("eval_id"): e.get("idea", {}).get("provenance") for e in evaluations}
+
+
 def finalize_node(state: PanelState) -> dict:
     run = {
         "run_id": state.get("run_id"),
@@ -166,8 +170,7 @@ def finalize_node(state: PanelState) -> dict:
         "eliminated": state.get("eliminated", []),
         "evaluations": [e.get("eval_id") for e in state.get("evaluations", [])],
         # provenance is revealed here, in the final ranking: not before
-        "provenances": {e.get("eval_id"): e.get("idea", {}).get("provenance")
-                        for e in state.get("evaluations", [])},
+        "provenances": provenances(state.get("evaluations", [])),
         "ranking": state.get("ranking", {}),
     }
     if run.get("run_id"):

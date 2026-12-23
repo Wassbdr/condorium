@@ -16,6 +16,7 @@ import networkx as nx
 
 from ..config import SETTINGS
 
+
 def _graph_file() -> Path:
     return SETTINGS.knowledge_dir / "graph.json"
 

@@ -46,6 +46,14 @@ def _fail(message: object) -> typer.Exit:
     return typer.Exit(1)
 
 
+def _check_mode(mode: str) -> None:
+    """Refuse a mode that convenes nobody: it would still print a verdict."""
+    from .prompts import committee_prompts
+
+    if not committee_prompts(mode):
+        raise _fail(f"no reviewer takes part in mode {mode!r}. The modes are general, hackathon.")
+
+
 def _read_input(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -149,6 +157,7 @@ def eval(
     lang: str = typer.Option("en", help="Prompt language (en, fr)"),
 ):
     """Evaluate one idea with the full committee (2 rounds + synthesis)."""
+    _check_mode(mode)
     raw = _read_input(file) if file else (idea or "")
     if not raw.strip():
         raise typer.BadParameter("give an idea inline or via --file")
@@ -178,6 +187,7 @@ def generate(
     lang: str = typer.Option("en"),
 ):
     """Generate ideas from ONE source, pre-filter, evaluate the survivors."""
+    _check_mode(mode)
     run_id = traces.new_id("run", f"gen-{source}")
     result = _run_graph({
         "command": "generate", "sources": [source], "mode": mode, "theme": theme,
@@ -202,6 +212,7 @@ def tournament(
     lang: str = typer.Option("en"),
 ):
     """Multiple generators -> pre-filter -> committee (provenance masked) -> Clerk ranking."""
+    _check_mode(mode)
     ctx = _read_input(context) if context else ""
     if not os.environ.get("CONDORIUM_CACHE"):
         console.print("[dim]tip: set CONDORIUM_CACHE to a directory so that re-running "
@@ -350,6 +361,7 @@ def bench(
     if dataset and not dataset.is_file():
         raise _fail(f"no file named {dataset}.")
     if versus:
+        _check_mode(mode)
         from .bench.versus import readme_table as versus_table
         from .bench.versus import run_versus
 

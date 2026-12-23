@@ -258,7 +258,7 @@ def run_pairwise(
                     if comparison.extraction_failure is not None:
                         failures.append(ParseFailure("requirements", comparison.extraction_failure))
                     decisions = {method: Decision(
-                            comparison.winner, comparison.usage, failures, bool(comparison.debate),
+                            comparison.winner or "tie", comparison.usage, failures, bool(comparison.debate),
                             comparison.dropped, comparison.abstains,
                             violations_kept=comparison.violations_kept,
                             violations_dropped=comparison.violations_dropped,

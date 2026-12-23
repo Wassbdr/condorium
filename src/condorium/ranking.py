@@ -13,7 +13,7 @@ from itertools import combinations
 import networkx as nx
 
 from .compare import ROLES, Comparison, _problem_brief
-from .comparison import Item, Rubric, compare
+from .comparison import Item, Rubric, compare, few_reviewers
 
 NOT_MEASURED = ("This ranking is not measured: only the comparison of two proposals has been "
                 "benchmarked.")
@@ -29,7 +29,11 @@ class Duel:
 
     @property
     def winner(self) -> str | None:
-        return {"a": self.a, "b": self.b}.get(self.result.winner)
+        return {"a": self.a, "b": self.b}.get(self.result.winner or "tie")
+
+    @property
+    def unreviewed(self) -> bool:
+        return self.result.winner is None
 
     def quotes(self) -> list[tuple[str, str]]:
         """Checked quotes of the reviewers who preferred the winner: (item, quote)."""
@@ -37,7 +41,7 @@ class Duel:
         names = {"a": self.a, "b": self.b}
         found: dict[tuple[str, str], None] = {}
         for review in self.result.initial + self.result.debate:
-            if side != "tie" and review.preferred == side:
+            if side in ("a", "b") and review.preferred == side:
                 for evidence in review.evidence:
                     found[names[evidence.proposal], evidence.quote] = None
         return list(found)
@@ -49,7 +53,7 @@ class Duel:
         found: dict[str, None] = {}
         for review in self.result.initial + self.result.debate:
             for v in review.violations:
-                if side != "tie" and v.proposal != side:
+                if side in ("a", "b") and v.proposal != side:
                     found[f'{names[v.proposal]}: "{v.proposal_quote}" breaks '
                           f'"{v.requirement_quote}" ({v.reason})'] = None
         return list(found)
@@ -102,7 +106,7 @@ def cycles(duels: list[Duel]) -> list[list[str]]:
 
 
 def report(names: list[str], duels: list[Duel], planned: int) -> dict:
-    complete = len(duels) == planned
+    complete = len(duels) == planned and not any(d.unreviewed for d in duels)
     return {
         "note": NOT_MEASURED,
         "complete": complete,
@@ -112,6 +116,7 @@ def report(names: list[str], duels: list[Duel], planned: int) -> dict:
         "ranking": standings(names, duels) if complete else None,
         "cycles": cycles(duels),
         "duels": [{"a": d.a, "b": d.b, "winner": d.winner, "quotes": d.quotes(),
+                   "status": "no_usable_review" if d.unreviewed else "ok",
                    **{k: v for k, v in asdict(d.result).items() if k != "winner"}}
                   for d in duels],
     }
@@ -119,14 +124,17 @@ def report(names: list[str], duels: list[Duel], planned: int) -> dict:
 
 def format_ranking(names: list[str], duels: list[Duel], planned: int) -> str:
     lines = []
-    if len(duels) == planned:
+    unreviewed = sum(duel.unreviewed for duel in duels)
+    if len(duels) == planned and not unreviewed:
         lines.append("Ranking (win 1 point, tie 0.5)")
         for row in standings(names, duels):
             tied = " (tied)" if row["tied"] else ""
             lines.append(f"  {row['rank']}. {row['name']}: {row['points']:g} of "
                          f"{row['duels']}{tied}")
-    else:
+    elif len(duels) < planned:
         lines.append(f"No ranking: only {len(duels)} of {planned} duels finished.")
+    else:
+        lines.append(f"No ranking: {unreviewed} of {planned} duels had no usable review.")
     for cycle in cycles(duels):
         chain = ", ".join(f"{winner} beat {loser}"
                           for winner, loser in zip(cycle, cycle[1:] + cycle[:1]))
@@ -135,6 +143,7 @@ def format_ranking(names: list[str], duels: list[Duel], planned: int) -> str:
         lines.extend(("", "Duels"))
     for duel in duels:
         outcome = f"{duel.winner} wins" if duel.winner else "tie"
+        outcome = "no usable review" if duel.unreviewed else outcome + few_reviewers(duel.result)
         votes = ", ".join(f"{r.role}: {_name(duel, r.preferred)}" for r in duel.result.initial)
         lines.append(f"  {duel.a} against {duel.b}: {outcome}")
         lines.append(f"    blind votes: {votes}")

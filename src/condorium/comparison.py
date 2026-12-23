@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Self
 
@@ -16,6 +16,7 @@ from .bench.pairset import Rubric as ProtocolRubric
 from .compare import (
     MODEL,
     NEUTRAL_TITLE,
+    ROLES,
     TEMPERATURE,
     Comparison,
     Evidence,
@@ -166,13 +167,15 @@ def compare(
     CONDORIUM_CACHE and CONDORIUM_OFFLINE to replay recorded requests.
     The comparison includes the winner, blind reviews, debate reviews, and
     token usage. A review records a role's preference and checked evidence.
+    The winner is None when no reviewer gave a usable vote.
     Pass a shared problem statement or hard constraints in `brief` when they
     are not already present in both items or the rubric.
     """
     protocol_rubric: ProtocolRubric = {"name": rubric.name, "criteria": list(rubric.criteria)}
-    return _compare(item_from_value(a, "A"), item_from_value(b, "B"), protocol_rubric,
-                    model=comparison_model(model), temperature=temperature, seed=seed,
-                    variant_id=variant_id, brief=brief)
+    result = _compare(item_from_value(a, "A"), item_from_value(b, "B"), protocol_rubric,
+                      model=comparison_model(model), temperature=temperature, seed=seed,
+                      variant_id=variant_id, brief=brief)
+    return result if result.usable_reviewers else replace(result, winner=None)
 
 
 def item_from_value(value: object, label: str) -> Item:
@@ -236,9 +239,22 @@ def _provider_key(model: str) -> str:
     return keys.get(provider, "the provider's API key environment variable")
 
 
+NO_REVIEW = (f"no usable review: none of the {len(ROLES)} reviewers gave a vote backed by a "
+             "quote from the texts. Try again, or use a larger model.")
+
+
+def few_reviewers(result: Comparison) -> str:
+    """A note to put next to a verdict that rests on a single reviewer."""
+    if result.usable_reviewers != 1:
+        return ""
+    return f" (only 1 of {len(ROLES)} reviewers gave a usable vote)"
+
+
 def format_comparison(result: Comparison) -> str:
+    if result.winner is None:
+        return f"Error: {NO_REVIEW}"
     winner = {"a": "Proposal A", "b": "Proposal B", "tie": "Tie"}[result.winner]
-    lines = [f"Winner: {winner}", f"Debate: {'yes' if result.debate else 'no'}"]
+    lines = [f"Winner: {winner}{few_reviewers(result)}", f"Debate: {'yes' if result.debate else 'no'}"]
     for label, reviews in (("Blind votes", result.initial), ("Debate votes", result.debate)):
         if reviews:
             lines.extend(("", label))

@@ -34,7 +34,7 @@ Implemented in [`evaluation.py::_normalize`](../src/condorium/graph/evaluation.p
 | Penalising novel topics with no papers | A `neutral` scientific verdict forces `score: null`, excluded from medians and rankings |
 | Vague dismissal ("it already exists") | Every **Skeptic** doubt must pair with a concrete falsifiable test; excess doubts are deleted |
 | Averaging away the real trade-off | No code **averages** the scores. The synthesis prompt asks for explicit disagreements, and code starts a 2-agent, 1-round debate when one has a score gap `>= 3` or is flagged critical |
-| Fabricated proposal quotes in `compare` | Quotes and numeric requirement violations are checked against source text; ungrounded claims are dropped |
+| Fabricated proposal quotes in `compare` | Quotes must be in the source text, or they are dropped. For a limit in numbers, the code makes the comparison; when the reviewer computed the number (a total, for example), the quote is checked but the number is not, and the output says so |
 
 ## Example of the format
 

@@ -17,6 +17,7 @@ from .comparison import (
     BinaryFile,
     Item,
     Rubric,
+    check_different,
     compare,
     comparison_error,
     comparison_model,
@@ -69,7 +70,9 @@ def _batch_pairs(path: Path) -> list[tuple[str | None, Item, Item]]:
             pair_id = row.get("id")
             if pair_id is not None and not isinstance(pair_id, str):
                 raise ValueError('"id" must be a string.')
-            pairs.append((pair_id, item_from_value(row["a"], "A"), item_from_value(row["b"], "B")))
+            first, second = item_from_value(row["a"], "A"), item_from_value(row["b"], "B")
+            check_different(first, second)
+            pairs.append((pair_id, first, second))
         except ValueError as exc:
             raise ValueError(f"{path}:{number}: {exc}") from exc
     if not pairs:

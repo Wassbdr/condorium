@@ -52,7 +52,7 @@ def test_unknown_evaluation_is_one_line_and_writes_nothing(sandbox, args):
     assert not (SETTINGS.evaluations_dir / "nope").exists()
 
 
-@pytest.mark.parametrize("content", ["", "[1]", "{}", "\xff"])
+@pytest.mark.parametrize("content", ["", "[1]", "{}", '{"x": 1}', "\xff"])
 def test_demo_refuses_a_file_that_is_not_a_trace(tmp_path, content):
     path = tmp_path / "x.json"
     path.write_text(content)
@@ -76,6 +76,41 @@ def test_a_setting_that_is_not_a_number_is_named(monkeypatch):
     monkeypatch.setenv("CONDORIUM_LLM_TIMEOUT", "600")
     monkeypatch.setenv("CONDORIUM_LLM_RETRIES", "0")
     assert (Settings().llm_timeout, Settings().llm_retries) == (600, 0)
+
+
+@pytest.mark.parametrize("name", ["CONDORIUM_RPM", "CONDORIUM_MAX_CALLS"])
+def test_a_pace_that_is_not_a_number_is_named(sandbox, monkeypatch, name):
+    monkeypatch.setenv(name, "abc")
+    monkeypatch.setenv("NVIDIA_NIM_API_KEY", "not-a-key")
+    result = CliRunner().invoke(cli.app, ["compare", "one plan", "another plan"])
+    assert f"{name} must be a number, not 'abc'" in _one_line(result)
+
+
+@pytest.mark.parametrize("args, expected", [
+    (["generate", "--source", "absent"], "absent"),
+    (["tournament", "--sources", "hackathon,absent"], "absent"),
+    (["tournament", "--sources", ","], "hackathon, scientist, historian"),
+    (["eval", "an idea", "--lang", "de"], "'de'"),
+])
+def test_an_unknown_source_or_language_is_refused_before_any_call(sandbox, monkeypatch, args, expected):
+    monkeypatch.setattr(llm, "_completion", lambda **kwargs: pytest.fail("a call was sent"))
+    assert expected in _one_line(CliRunner().invoke(cli.app, args))
+
+
+def test_two_identical_texts_are_refused_before_any_call(sandbox, monkeypatch, tmp_path):
+    monkeypatch.setattr(llm, "_completion", lambda **kwargs: pytest.fail("a call was sent"))
+    batch = tmp_path / "pairs.jsonl"
+    batch.write_text('{"a": "one plan", "b": "another plan"}\n{"a": "one plan", "b": "one  plan"}\n')
+    for args in (["compare", "one plan", "one  plan"], ["compare", "--batch", str(batch)]):
+        assert "have the same text" in _one_line(CliRunner().invoke(cli.app, args))
+
+
+def test_history_prints_whole_identifiers(sandbox):
+    name = "2026-12-22-a-rather-long-identifier-1a2b3c"
+    (SETTINGS.evaluations_dir / name).mkdir(parents=True)
+    (SETTINGS.evaluations_dir / name / "trace.json").write_text(
+        '{"eval_id": "%s", "idea": {"title": "%s"}}' % (name, "a long title " * 9))
+    assert name in CliRunner().invoke(cli.app, ["history"]).output
 
 
 def _failing(name, message, status):

@@ -7,6 +7,7 @@ from typer.testing import CliRunner
 
 from condorium import llm
 from condorium.cli import app
+from condorium.compare import Requirement, _normalize
 from condorium.ui import run_comparison
 
 runner = CliRunner()
@@ -52,6 +53,25 @@ def test_two_reviewers_finding_a_broken_limit_decide(committee, flagged, first, 
     result = runner.invoke(app, ["compare", first, second, "--brief", BRIEF, "--json"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["winner"] == winner
+
+
+@pytest.mark.parametrize("claimed, marked", [(900, False), (99_999, True)])
+def test_a_number_that_the_quote_does_not_state_is_marked_as_unchecked(claimed, marked):
+    review = json.dumps({"preferred": "tie", "confidence": 3, "scores": {"a": [3], "b": [3]},
+                         "evidence": [{"proposal": "a", "quote": OVER}],
+                         "checks": [[0, "a", claimed, OVER, "too expensive"]]})
+    a, b = ({"title": "Untitled", "text": text} for text in (OVER, WITHIN))
+    result = _normalize("judge", review, a, b, RUBRIC,
+                        (Requirement("no more than 500 USD", "max", 500, "USD"),))
+    assert ("not checked" in result.violations[0].reason) is marked
+
+
+@pytest.mark.parametrize("quote, vote", [("e", None), ("The", None), ("pilot", "a"), ("900", "a")])
+def test_a_letter_or_a_short_word_is_not_a_reason(quote, vote):
+    review = json.dumps({"preferred": "a", "confidence": 3, "scores": {"a": [3], "b": [3]},
+                         "evidence": [{"proposal": "a", "quote": quote}]})
+    a, b = ({"title": "Untitled", "text": text} for text in (OVER, WITHIN))
+    assert _normalize("judge", review, a, b, RUBRIC).preferred == vote
 
 
 def test_the_constraint_typed_in_the_web_tab_reaches_the_reviewers(committee):

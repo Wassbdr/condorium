@@ -71,10 +71,10 @@ def test_swapping_sends_the_same_requests(requests, tmp_path, way):
     assert _sent(requests, run, TWO, ONE) == forward
 
 
-def test_identical_texts_still_compare(requests):
+def test_identical_texts_send_nothing(requests):
     result = runner.invoke(app, ["compare", ONE, ONE])
-    assert result.exit_code == 0, result.output
-    assert "Winner: Tie" in result.stdout
+    assert result.exit_code == 1 and "have the same text" in result.stderr, result.output
+    assert not requests
 
 
 @pytest.mark.parametrize("command", ["compare", "rank"])

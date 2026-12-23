@@ -32,6 +32,12 @@ def test_docker_web_ui_stays_reachable():
     assert "ENV CONDORIUM_UI_HOST=0.0.0.0" in (ROOT / "Dockerfile").read_text(encoding="utf-8")
 
 
+def test_the_web_app_without_gradio_names_the_extra(monkeypatch):
+    monkeypatch.setitem(sys.modules, "condorium.ui", None)
+    result = CliRunner().invoke(app, ["ui"])
+    assert result.exit_code == 1 and "condorium[ui] @ git+" in result.output, result.output
+
+
 @pytest.mark.parametrize("args", [["report", "some-id"], ["dashboard"]])
 def test_charts_without_plotly_name_the_extra(monkeypatch, args):
     monkeypatch.setattr("condorium.cli._saved", lambda eval_id: {})

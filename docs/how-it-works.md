@@ -57,7 +57,7 @@ Models are called through [LiteLLM](https://docs.litellm.ai/docs/providers), so 
 panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml
 panel eval "an app that ..." --mode hackathon --constraints "24h, team of 3"
 panel tournament --sources hackathon,scientist,historian --theme "civic tech" --top 3
-panel show <id>        # terminal replay       panel report <id>   # standalone HTML
+panel show <id>        # terminal replay       panel report <id>   # standalone HTML, report extra
 panel coach            # proposes auditable prompt diffs (>= 3 concordant error cases) for human approval
 ```
 

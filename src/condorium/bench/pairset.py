@@ -8,7 +8,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple, TypedDict
 
-import yaml
+from ..rubric import Item, Side, opposite
+from ..rubric import Rubric as RubricFile
+from ..rubric import RubricData as Rubric
 
 DEFAULT_SEED = 42
 SUBSET_SEED = 2
@@ -16,14 +18,6 @@ DATASET_VERSION = 2
 DEFAULT_RUBRIC = "proposal"
 PAPER_RUBRIC = "paper"
 Split = Literal["dev", "test"]
-Side = Literal["a", "b"]
-
-
-class Item(TypedDict):
-    """A proposal with a display title and its full text."""
-
-    title: str
-    text: str
 
 
 class Pair(TypedDict):
@@ -47,55 +41,9 @@ class Variant(TypedDict):
     better: Side
 
 
-class Criterion(TypedDict):
-    """A named rubric criterion with a one-line description."""
-
-    name: str
-    description: str
-
-
-class Rubric(TypedDict):
-    name: str
-    criteria: list[Criterion]
-
-
 def load_rubric(path: Path) -> Rubric:
-    """Read a YAML or JSON rubric and report the path of any invalid field."""
-    try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, yaml.YAMLError) as exc:
-        raise ValueError(f"Cannot read rubric {path}: {exc}") from exc
-
-    def fields(value: object, expected: set[str], field: str) -> dict:
-        if not isinstance(value, dict):
-            raise ValueError(f"{path}: {field} must be a mapping")
-        if missing := expected - value.keys():
-            raise ValueError(f"{path}: {field}.{min(missing)} is required")
-        if unknown := value.keys() - expected:
-            raise ValueError(f"{path}: unknown field {field}.{min(map(str, unknown))}")
-        return value
-
-    def line(value: object, field: str) -> str:
-        if not isinstance(value, str) or not value.strip() or len(value.splitlines()) != 1:
-            raise ValueError(f"{path}: {field} must be a non-empty single line of text")
-        return value.strip()
-
-    root = fields(raw, {"name", "criteria"}, "rubric")
-    name = line(root["name"], "name")
-    if not isinstance(root["criteria"], list) or not root["criteria"]:
-        raise ValueError(f"{path}: criteria must be a non-empty list")
-    criteria: list[Criterion] = []
-    seen = set()
-    for index, value in enumerate(root["criteria"]):
-        field = f"criteria[{index}]"
-        criterion = fields(value, {"name", "description"}, field)
-        label = line(criterion["name"], f"{field}.name")
-        if label.casefold() in seen:
-            raise ValueError(f"{path}: {field}.name duplicates a previous criterion")
-        seen.add(label.casefold())
-        criteria.append({"name": label,
-                         "description": line(criterion["description"], f"{field}.description")})
-    return {"name": name, "criteria": criteria}
+    """Read a rubric file with the same checks as `panel compare`."""
+    return RubricFile.load(path).data()
 
 
 class _Scenario(NamedTuple):
@@ -242,10 +190,6 @@ _POLISH = (
     "Track the measure weekly for {weeks} weeks and compare it with the preceding "
     "{weeks} weeks. Publish the sample size and the week-by-week trend.",
 )
-
-
-def opposite(side: Side) -> Side:
-    return "b" if side == "a" else "a"
 
 
 def synthetic_pairs(seed: int = DEFAULT_SEED) -> list[Pair]:

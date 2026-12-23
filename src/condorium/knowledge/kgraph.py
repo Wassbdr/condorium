@@ -16,10 +16,6 @@ import networkx as nx
 
 from ..config import SETTINGS
 
-NODE_TYPES = {"Project", "Hackathon", "Tech", "Theme", "Paper", "Pattern"}
-EDGE_TYPES = {"WON", "USES", "ABOUT", "INSPIRED_BY", "EXPLOITS_PATTERN"}
-
-
 def _graph_file() -> Path:
     return SETTINGS.knowledge_dir / "graph.json"
 

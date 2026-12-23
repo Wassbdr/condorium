@@ -166,10 +166,3 @@ def historian_node(state: PanelState) -> dict:
     if not isinstance(result, dict) or result.get("abstained"):
         return {"ideas": []}
     return {"ideas": [_mk_idea(r, "historian", i) for i, r in enumerate(result.get("ideas", []))]}
-
-
-GENERATOR_NODES = {
-    "hackathon": hackathon_generator_node,
-    "scientist": scientist_generator_node,
-    "historian": historian_node,
-}

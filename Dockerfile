@@ -9,7 +9,7 @@ COPY agents ./agents
 COPY fixtures/demo ./fixtures/demo
 COPY fixtures/illustrative ./fixtures/illustrative
 COPY benchmarks/rubrics ./benchmarks/rubrics
-RUN pip install --no-cache-dir ".[ui]"
+RUN pip install --no-cache-dir ".[ui,report]"
 WORKDIR /work
 ENV COLUMNS=120
 # inside the container the web UI must listen on every interface to be reachable

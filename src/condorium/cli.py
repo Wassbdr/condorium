@@ -69,6 +69,17 @@ def _saved(eval_id: str) -> dict:
         raise _fail(exc) from None
 
 
+def _viz():
+    """The charts need plotly, which only the `report` extra installs."""
+    try:
+        from .analytics import viz
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").split(".")[0] != "plotly":
+            raise
+        raise _fail('install the report extra: pip install "condorium[report]"') from None
+    return viz
+
+
 def _run_script(name: str, target: str) -> typer.Exit:
     """Run a maintenance script, which only a clone of the repository has."""
     import subprocess
@@ -301,18 +312,15 @@ def bootstrap(dataset: Path = typer.Option(..., "--dataset", help="Devpost-style
 @app.command()
 def report(eval_id: str):
     """Self-contained HTML report (plotly) for one evaluation."""
-    from .analytics.viz import eval_report
-
     _saved(eval_id)
+    eval_report = _viz().eval_report
     console.print(f"report: {eval_report(eval_id)}")
 
 
 @app.command()
 def dashboard():
     """Aggregated HTML dashboard over the whole history."""
-    from .analytics.viz import dashboard as build_dashboard
-
-    console.print(f"dashboard: {build_dashboard()}")
+    console.print(f"dashboard: {_viz().dashboard()}")
 
 
 @app.command()

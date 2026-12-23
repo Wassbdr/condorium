@@ -20,7 +20,7 @@ panel demo      # replays two recorded runs: no API key, no model call
 panel ui        # local web app on http://localhost:7860, with the same runs
 ```
 
-It takes about 740 MB of disk, or 400 MB without `[ui]`.
+It takes about 700 MB of disk, or 350 MB without `[ui]`. `panel report` and `panel dashboard` draw charts with plotly: add the `report` extra for them (`condorium[ui,report]`).
 
 ## Use it on your proposals
 

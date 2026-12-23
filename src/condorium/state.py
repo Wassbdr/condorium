@@ -31,7 +31,6 @@ class EvalState(TypedDict, total=False):
     constraints: str
     official_criteria: str
     custom_criteria: str
-    mask_provenance: bool
     lang: str
     intake: dict
     research: dict  # scientist_eval: papers/web results retrieved this run

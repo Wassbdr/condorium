@@ -4,6 +4,8 @@
 
 You have two or more proposals (project pitches, bids, design documents) and a list of what matters to you. Condorium has several AI reviewers read them, without seeing each other. Each one must quote the proposal it judges, and the code drops any quote that is not in the text. You get a winner, the votes and the quotes. The decision stays yours.
 
+For a quick opinion, one call to one model is enough and costs about a quarter of the tokens. For hundreds of items, take [pairsort](https://github.com/ericflo/pairsort). [More cases](#when-to-use-something-else).
+
 It also has a second mode, `panel eval`, that criticises a single idea in two rounds and shows where the reviewers disagree.
 
 ![Replay of a recorded run of panel eval: blind scores, the believer cap, round 2, disagreements instead of an average](showcase/demo.gif)
@@ -39,7 +41,7 @@ criteria:
 
 ```bash
 # one of these
-export NVIDIA_NIM_API_KEY=...             # default model of every command
+export NVIDIA_NIM_API_KEY=...             # default model; create the key on https://build.nvidia.com
 export CONDORIUM_MODEL=openai/MODEL_NAME OPENAI_API_KEY=...
 export CONDORIUM_MODEL=ollama/llama3      # local model: no key, no text sent to a provider
 export CONDORIUM_LLM_TIMEOUT=600          # with a local model: seconds allowed per call
@@ -53,6 +55,8 @@ A local model on a CPU is slow, and the default limit is 90 seconds per call. Th
 panel compare a.md b.md --rubric rubric.yaml
 panel rank a.md b.md c.md --rubric rubric.yaml --max-calls 40   # every pair, then a ranking
 ```
+
+Is there a hard limit, such as a maximum cost? Give it with `--brief "The pilot must cost no more than 5,000 USD."`. The code then compares the numbers itself, and a proposal over the limit loses when two reviewers report it. Without `--brief`, limits are read only from an opening paragraph that both texts share.
 
 This is a real output, on [two short examples](examples/pilot-a.md), with a 3B model on a laptop CPU (198 seconds). It is a weak one: two reviewers out of three gave no usable quote and were counted as abstaining. An earlier build printed this. The current version also says on the first line that only one reviewer gave a usable vote, and lists the scores by criterion.
 
@@ -83,6 +87,8 @@ Condorium has not been measured against these tools. The benchmark below compare
 ## Held-out benchmark: frozen committee v4
 
 This measures `panel compare` only, on 44 pairs of proposals with a known better one, seeds `0, 1, 2`, with `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (the jury adds Laguna XS 2.1 and Kimi K3.1 Pro). The committee was frozen on 16 development pairs first.
+
+**How v4 was reached.** On a first set of pairs the committee (76.6%) was close to the jury (73.4%). The set was then replaced, and on the new one the same committee fell to 31%. Three rewrites later, v4 reached 75% on the development pairs, and only then ran on the pairs below ([every step](benchmarks/iterations.yaml)). Since that run, the code also drops quotes of three letters or fewer; the benchmark was not run again.
 
 **Read the two kinds of pairs apart.** The lead comes from the 30 synthetic pairs, and they favour the committee: they reuse the three flaw templates of the development pairs ([`_DEFECTS`](src/condorium/bench/pairset.py)), and the committee's prompts ([checks](agents/committee/pairwise/checks.md), [requirements](agents/committee/pairwise/requirements.md)) hint at those flaws, unlike the other methods' prompts. The weaker proposal is also the longer one in all 30. On the 14 pairs built from ICLR papers, no difference is demonstrated and the jury scores higher.
 

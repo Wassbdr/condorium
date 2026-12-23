@@ -163,6 +163,24 @@ def few_reviewers(result: Comparison) -> str:
     return f" (only 1 of {len(ROLES)} reviewers gave a usable vote)"
 
 
+def _score_lines(reviews: list[Review]) -> list[str]:
+    """One line per criterion: what each reviewer gave to A and to B, "-" when it gave none."""
+    names = dict.fromkeys(name for review in reviews for scores in review.scores.values()
+                          for name in scores)
+    if not names:
+        return []
+    roles = ", ".join(review.role for review in reviews)
+    lines = ["", f"Scores out of 5, Proposal A/Proposal B, by {roles}"]
+    for name in names:
+        cells = []
+        for review in reviews:
+            a, b = (review.scores.get("a", {}).get(name), review.scores.get("b", {}).get(name))
+            cells.append("-" if a is None and b is None else
+                         f"{'-' if a is None else a}/{'-' if b is None else b}")
+        lines.append(f"  {name}: {', '.join(cells)}")
+    return lines
+
+
 def format_comparison(result: Comparison) -> str:
     if result.winner is None:
         return f"Error: {NO_REVIEW}"
@@ -179,6 +197,7 @@ def format_comparison(result: Comparison) -> str:
                     lines.append(f'    Proposal {violation.proposal.upper()} violation: '
                                  f'"{violation.requirement_quote}" vs "{violation.proposal_quote}" '
                                  f'({violation.reason})')
+    lines.extend(_score_lines(result.initial))
     usage = result.usage
     estimated = " (estimated)" if usage.get("estimated") else ""
     lines.extend(("", f"Model calls: {usage.get('calls', 0)}, tokens: "

@@ -54,7 +54,7 @@ panel compare a.md b.md --rubric rubric.yaml
 panel rank a.md b.md c.md --rubric rubric.yaml --max-calls 40   # every pair, then a ranking
 ```
 
-This is a real output, on [two short examples](examples/pilot-a.md), with a 3B model on a laptop CPU (198 seconds). It is a weak one: two reviewers out of three gave no usable quote and were counted as abstaining.
+This is a real output, on [two short examples](examples/pilot-a.md), with a 3B model on a laptop CPU (198 seconds). It is a weak one: two reviewers out of three gave no usable quote and were counted as abstaining. An earlier build printed this. The current version also says on the first line that only one reviewer gave a usable vote, and lists the scores by criterion.
 
 ```text
 Winner: Proposal A

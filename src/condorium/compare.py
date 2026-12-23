@@ -14,9 +14,9 @@ from dataclasses import asdict, dataclass, field, replace
 from threading import Lock
 from typing import Literal, cast
 
-from .bench.pairset import Item, Rubric, Side, opposite
 from .llm import complete_text, parse_json, usage_meter
 from .prompts import load_prompt, render
+from .rubric import Item, RubricData, Side, opposite
 
 MODEL = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
 TEMPERATURE = 0.7
@@ -99,13 +99,13 @@ def sample_seed(seed: int, method: str, variant_id: str, call_index: int) -> int
     return int.from_bytes(hashlib.sha256(raw.encode()).digest()[:4], "big") & 0x7FFFFFFF
 
 
-def proposal_input(a: Item, b: Item, rubric: Rubric) -> str:
+def proposal_input(a: Item, b: Item, rubric: RubricData) -> str:
     return render(load_prompt("system/pairwise_input.md").body, rubric_name=rubric["name"],
                   criteria=json.dumps(rubric["criteria"], ensure_ascii=False),
                   a_title=a["title"], a_text=a["text"], b_title=b["title"], b_text=b["text"])
 
 
-def _committee_input(a: Item, b: Item, rubric: Rubric, brief: str) -> str:
+def _committee_input(a: Item, b: Item, rubric: RubricData, brief: str) -> str:
     a_parts, b_parts = (item["text"].split("\n\n") for item in (a, b))
     shared = 0
     for first, second in zip(a_parts, b_parts, strict=False):
@@ -132,7 +132,7 @@ def _problem_brief(a: Item, b: Item, brief: str) -> str:
     return ""
 
 
-def _criteria(rubric: Rubric) -> str:
+def _criteria(rubric: RubricData) -> str:
     return "\n".join(f"{c['name']}: {c['description']}" for c in rubric["criteria"])
 
 
@@ -439,7 +439,7 @@ def _swap_review(review: Review) -> Review:
     )
 
 
-def _normalize(role: str, raw: str, a: Item, b: Item, rubric: Rubric,
+def _normalize(role: str, raw: str, a: Item, b: Item, rubric: RubricData,
                requirements: tuple[Requirement, ...] = (), initial: Review | None = None) -> Review:
     data = _review_json(raw)
     preference = _preference(data.get("preferred"))
@@ -522,7 +522,7 @@ def _normalize(role: str, raw: str, a: Item, b: Item, rubric: Rubric,
 def compare(
     a: Item,
     b: Item,
-    rubric: Rubric,
+    rubric: RubricData,
     *,
     model: str = MODEL,
     temperature: float = TEMPERATURE,

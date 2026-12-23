@@ -15,11 +15,6 @@ COMMITTEE_HACKATHON = COMMITTEE_GENERAL + ["jury"]
 # used when the working root has none, e.g. after `pip install` / `uvx`.
 BUNDLED_DIR = Path(__file__).resolve().parent / "_data"
 
-# Agents whose round-1 work includes live research: they get a longer timeout,
-# run in the same parallel fan-out and never block the others.
-RESEARCH_AGENTS = {"scientist_eval"}
-
-
 def _env_int(name: str, default: int | None) -> int | None:
     value = os.environ.get(name)
     if not value:

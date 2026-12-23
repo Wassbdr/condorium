@@ -13,7 +13,7 @@ def main() -> None:
         {"title": "Replace the fleet", "text": (here / "pilot-b.md").read_text("utf-8")},
         Rubric.load(here / "pilot-rubric.yaml"),
     )
-    print(f"Winner: {result.winner}; debated: {bool(result.debate)}")
+    print(f"Winner: {result.winner or 'no usable review'}; debated: {bool(result.debate)}")
     for review in result.initial + result.debate:
         print(f"{review.role}: {review.preferred or 'abstain'}")
 

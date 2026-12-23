@@ -12,6 +12,7 @@ import typer
 
 from . import ranking
 from .comparison import (
+    NO_REVIEW,
     Item,
     Rubric,
     compare,
@@ -89,6 +90,7 @@ def compare_command(
 ) -> None:
     """Compare two proposals against a rubric, or evaluate a batch of pairs."""
     selected_model = comparison_model(model)
+    unreviewed = False
     try:
         if others:
             given = " ".join(shlex.quote(value) for value in (a, b, *others) if value is not None)
@@ -107,22 +109,31 @@ def compare_command(
                 if warning := size_warning(first["text"], second["text"], brief):
                     typer.echo(warning, err=True)
                 result = compare(first, second, criteria, model=selected_model, brief=brief)
+                name = pair_id if pair_id is not None else str(index)
+                missing = result.winner is None
                 if json_output:
                     data = asdict(result)
                     data["debated"] = bool(result.debate)
+                    data["status"] = "no_usable_review" if missing else "ok"
                     if batch is not None:
-                        data["id"] = pair_id if pair_id is not None else str(index)
+                        data["id"] = name
                     typer.echo(json.dumps(data, ensure_ascii=False))
-                else:
+                elif not missing:
                     if batch is not None:
-                        typer.echo(f"\nPair {pair_id if pair_id is not None else index}")
+                        typer.echo(f"\nPair {name}")
                     typer.echo(format_comparison(result))
+                if missing:
+                    unreviewed = True
+                    where = f"pair {name}: " if batch is not None else ""
+                    typer.echo(f"Error: {where}{NO_REVIEW}", err=True)
     except Exception as exc:
         error = comparison_error(exc, selected_model)
         if error is None:
             raise
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(1) from None
+    if unreviewed:
+        raise typer.Exit(1)
 
 
 def _ranked_items(values: list[str], *, literal: bool) -> tuple[list[str], list[Item]]:
@@ -200,6 +211,8 @@ def rank_command(
             typer.echo(ranking.format_ranking(names, duels, planned))
             typer.echo(f"Calls sent: {budget.attempts}, replayed from cache: {usage.cache_hits}, "
                        f"tokens: {usage.total_tokens:,}{estimated}")
+    if error is None and any(duel.result.winner is None for duel in duels):
+        error = f"{NO_REVIEW.split(':')[0]} for some duels, so there is no ranking."
     if error is not None:
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(1)

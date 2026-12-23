@@ -67,13 +67,15 @@ class Review:
 class Comparison:
     """The winning side, blind reviews, debate reviews, and token usage."""
 
-    winner: Winner
+    winner: Winner | None
     initial: list[Review]
     debate: list[Review]
     usage: dict
     requirements: tuple[str, ...] = ()
     extraction_failure: str | None = None
     extraction_tokens: int = 0
+    # reviewers whose vote or checked violation can carry the verdict
+    usable_reviewers: int = len(ROLES)
 
     @property
     def dropped(self) -> int:
@@ -576,9 +578,10 @@ def compare(
         debate: list[Review] = []
         flagged = [_violation_sides(review) for review in reviews]
         sides = set().union(*flagged)
+        veto = len(sides) == 1 and sum(bool(s) for s in flagged) >= 2
         first = next((r for r in reviews if r.preferred == "a"), None)
         second = next((r for r in reviews if r.preferred == "b"), None)
-        if len(sides) == 1 and sum(bool(s) for s in flagged) >= 2:
+        if veto:
             winner = opposite(next(iter(sides)))
         elif winner is None and first is not None and second is not None:
             system = load_prompt(f"{folder}/debate.md").body
@@ -598,10 +601,13 @@ def compare(
             debate = [future.result() for future in turns]
             final = {review.role: review.preferred for review in reviews + debate}
             winner = majority(final.values())
+        usable = {r.role: r.preferred for r in reviews + debate}
+        usable_count = sum(vote is not None or (veto and bool(flags))
+                           for vote, flags in zip(usable.values(), flagged, strict=True))
         if caller_swapped:
             winner = _swap_winner(winner)
             reviews = [_swap_review(review) for review in reviews]
             debate = [_swap_review(review) for review in debate]
         return Comparison((winner or "tie") if a != b else "tie",
                           reviews, debate, usage.as_dict(), tuple(r.quote for r in requirements.items),
-                          requirements.parse_failure, extraction.total_tokens)
+                          requirements.parse_failure, extraction.total_tokens, usable_count)

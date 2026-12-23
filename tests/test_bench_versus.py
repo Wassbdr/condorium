@@ -86,7 +86,8 @@ def test_tone_flip_rate_detects_a_sycophantic_judge(substance_llm, sandbox):
 def test_repo_dataset_builds_leak_free_pairs():
     from pathlib import Path
 
-    from condorium.bench.antileak import has_leak
+    from conftest import has_leak
+
     from condorium.bench.pairs import build_pairs
 
     path = Path(__file__).resolve().parents[1] / REPO_DATASET

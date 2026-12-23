@@ -22,6 +22,8 @@ MODEL = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
 TEMPERATURE = 0.7
 MAX_TOKENS = 384
 ROLES = ("judge", "skeptic", "scientist")
+# the title of a text that has none: it must not tell the order the texts were given in
+NEUTRAL_TITLE = "Untitled"
 PROTOCOL = "v4"
 _FOLDER = "committee/pairwise"
 _MAX_REQUIREMENTS = 5
@@ -439,7 +441,8 @@ def _normalize(role: str, raw: str, a: Item, b: Item, rubric: Rubric,
                requirements: tuple[Requirement, ...] = (), initial: Review | None = None) -> Review:
     data = _review_json(raw)
     preference = _preference(data.get("preferred"))
-    texts = {side: tuple(" ".join(part.split()) for part in (item["title"], item["text"]))
+    texts = {side: tuple(" ".join(part.split()) for part in (item["title"], item["text"])
+                         if part != NEUTRAL_TITLE)
              for side, item in (("a", a), ("b", b))}
     evidence = []
     dropped = 0

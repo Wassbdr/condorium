@@ -13,7 +13,16 @@ import yaml
 
 from .bench.pairset import Criterion, Item
 from .bench.pairset import Rubric as ProtocolRubric
-from .compare import MODEL, TEMPERATURE, Comparison, Evidence, Review, Violation, Winner
+from .compare import (
+    MODEL,
+    NEUTRAL_TITLE,
+    TEMPERATURE,
+    Comparison,
+    Evidence,
+    Review,
+    Violation,
+    Winner,
+)
 from .compare import compare as _compare
 from .config import BUNDLED_DIR, SETTINGS
 from .llm import CallBudgetExceeded, MissingAPIKey, OfflineCacheMiss, is_rate_limit
@@ -150,7 +159,7 @@ def compare(
 
 def item_from_value(value: object, label: str) -> Item:
     if isinstance(value, str):
-        value = {"title": f"Proposal {label}", "text": value}
+        value = {"title": NEUTRAL_TITLE, "text": value}
     field = f"Item {label}"
     entry = _mapping(value, {"title", "text"}, field)
     text = entry["text"]

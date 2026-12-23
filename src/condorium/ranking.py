@@ -62,14 +62,14 @@ def max_calls_needed(items: list[Item], brief: str = "") -> int:
     return CALLS_PER_DUEL * len(pairs) + len(briefs)
 
 
-def run_duels(items: list[Item], rubric: Rubric, duels: list[Duel], *, model: str,
+def run_duels(names: list[str], items: list[Item], rubric: Rubric, duels: list[Duel], *,
+              model: str,
               brief: str = "", progress: Callable[[str], None] = lambda message: None) -> None:
     """Append each finished duel to `duels`, so an interruption keeps them."""
-    pairs = list(combinations(items, 2))
-    for number, (a, b) in enumerate(pairs, 1):
-        progress(f"Duel {number}/{len(pairs)}: {a['title']} against {b['title']}")
-        duels.append(Duel(a["title"], b["title"],
-                          compare(a, b, rubric, model=model, brief=brief)))
+    pairs = list(combinations(zip(names, items), 2))
+    for number, ((first, a), (second, b)) in enumerate(pairs, 1):
+        progress(f"Duel {number}/{len(pairs)}: {first} against {second}")
+        duels.append(Duel(first, second, compare(a, b, rubric, model=model, brief=brief)))
 
 
 def standings(names: list[str], duels: list[Duel]) -> list[dict]:

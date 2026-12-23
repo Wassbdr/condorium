@@ -31,7 +31,8 @@ def _read_text(path: Path, label: str) -> str:
         raise ValueError(f"Cannot read {label} {path}. Supply a readable UTF-8 file.") from exc
 
 
-def _argument(value: str, label: str, *, literal: bool) -> Item:
+def _argument(value: str, label: str, *, literal: bool) -> tuple[str | None, Item]:
+    """Read one argument: (file name, or None for inline text; item)."""
     if not literal and "\n" not in value:
         path = Path(value).expanduser()
         path_like = (path.suffix.lower() in {".md", ".markdown", ".txt", ".rst"}
@@ -45,8 +46,8 @@ def _argument(value: str, label: str, *, literal: bool) -> Item:
                 text = _read_text(path, f"item {label}")
             except ValueError as exc:
                 raise ValueError(f"{exc} Use --text to pass literal text.") from exc
-            return item_from_value({"title": path.stem, "text": text}, label)
-    return item_from_value(value, label)
+            return path.stem, item_from_value({"title": path.stem, "text": text}, label)
+    return None, item_from_value(value, label)
 
 
 def _batch_pairs(path: Path) -> list[tuple[str | None, Item, Item]]:
@@ -98,7 +99,7 @@ def compare_command(
         else:
             if a is None or b is None:
                 raise ValueError("Supply two item arguments or use --batch PAIRS.jsonl.")
-            pairs = [(None, _argument(a, "A", literal=text), _argument(b, "B", literal=text))]
+            pairs = [(None, _argument(a, "A", literal=text)[1], _argument(b, "B", literal=text)[1])]
         criteria = Rubric.default() if rubric is None else Rubric.load(rubric)
         with call_budget(max_calls):
             for index, (pair_id, first, second) in enumerate(pairs, 1):
@@ -121,23 +122,30 @@ def compare_command(
         raise typer.Exit(1) from None
 
 
-def _ranked_items(values: list[str], *, literal: bool) -> list[Item]:
+def _ranked_items(values: list[str], *, literal: bool) -> tuple[list[str], list[Item]]:
+    """The names shown in the ranking, and the items sent to the model."""
     if len(values) < 2:
         raise ValueError("Supply at least two proposals to rank.")
-    items = [_argument(value, str(number), literal=literal)
-             for number, value in enumerate(values, 1)]
-    titles = [item["title"] for item in items]
-    for number, (value, item) in enumerate(zip(values, items)):
-        if titles.count(titles[number]) > 1:  # same file name in two folders
-            item["title"] = str(Path(value).with_suffix(""))
+    read = [_argument(value, str(number), literal=literal)
+            for number, value in enumerate(values, 1)]
+    items = [item for _, item in read]
+    files = [name for name, _ in read]
+    names = []
+    for number, (value, name) in enumerate(zip(values, files), 1):
+        if name is None:
+            names.append(f"Proposal {number}")
+        elif files.count(name) > 1:  # same file name in two folders
+            names.append(str(Path(value).with_suffix("")))
+        else:
+            names.append(name)
     for number, item in enumerate(items):
-        for other in items[:number]:
-            if item["text"].split() == other["text"].split():
-                raise ValueError(f"{other['title']} and {item['title']} have the same text. "
+        for other, earlier in enumerate(items[:number]):
+            if item["text"].split() == earlier["text"].split():
+                raise ValueError(f"{names[other]} and {names[number]} have the same text. "
                                  "Remove one.")
-            if item["title"] == other["title"]:
-                raise ValueError(f"Two proposals are named {item['title']}. Give each file once.")
-    return items
+            if names[number] == names[other]:
+                raise ValueError(f"Two proposals are named {names[number]}. Give each file once.")
+    return names, items
 
 
 def rank_command(
@@ -153,12 +161,11 @@ def rank_command(
     selected_model = comparison_model(model)
     duels: list[ranking.Duel] = []
     try:
-        items = _ranked_items(proposals, literal=text)
+        names, items = _ranked_items(proposals, literal=text)
         criteria = Rubric.default() if rubric is None else Rubric.load(rubric)
     except ValueError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from None
-    names = [item["title"] for item in items]
     planned = len(items) * (len(items) - 1) // 2
     needed = ranking.max_calls_needed(items, brief)
     cap = f" This run stops at {max_calls} calls." if max_calls is not None else ""
@@ -168,7 +175,7 @@ def rank_command(
     error = None
     with call_budget(max_calls) as budget, usage_meter(scoped=True) as usage:
         try:
-            ranking.run_duels(items, criteria, duels, model=selected_model, brief=brief,
+            ranking.run_duels(names, items, criteria, duels, model=selected_model, brief=brief,
                               progress=lambda message: typer.echo(message, err=True))
         except KeyboardInterrupt:
             error = "Interrupted."

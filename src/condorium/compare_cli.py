@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shlex
 from dataclasses import asdict
 from pathlib import Path
@@ -13,6 +14,7 @@ import typer
 from . import ranking
 from .comparison import (
     NO_REVIEW,
+    BinaryFile,
     Item,
     Rubric,
     compare,
@@ -20,17 +22,14 @@ from .comparison import (
     comparison_model,
     format_comparison,
     item_from_value,
+    read_text_file,
     size_warning,
 )
 from .config import SETTINGS
 from .llm import call_budget, usage_meter
 
-
-def _read_text(path: Path, label: str) -> str:
-    try:
-        return path.read_text(encoding="utf-8")
-    except (OSError, UnicodeError) as exc:
-        raise ValueError(f"Cannot read {label} {path}. Supply a readable UTF-8 file.") from exc
+# ".pdf" or ".docx", not the decimal part of "3.5"
+_EXTENSION = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,7}$")
 
 
 def _argument(value: str, label: str, *, literal: bool) -> tuple[str | None, Item]:
@@ -43,9 +42,15 @@ def _argument(value: str, label: str, *, literal: bool) -> tuple[str | None, Ite
             exists = path.exists()
         except OSError:
             exists = False
+        if not exists and not any(c.isspace() for c in value) and (
+                path_like or _EXTENSION.search(value) or "/" in value or "\\" in value):
+            raise ValueError(f"item {label}: no file named {value}. Use --text to pass "
+                             "literal text.")
         if path_like or exists:
             try:
-                text = _read_text(path, f"item {label}")
+                text = read_text_file(path, f"item {label}")
+            except BinaryFile:
+                raise
             except ValueError as exc:
                 raise ValueError(f"{exc} Use --text to pass literal text.") from exc
             return path.stem, item_from_value({"title": path.stem, "text": text}, label)
@@ -54,7 +59,7 @@ def _argument(value: str, label: str, *, literal: bool) -> tuple[str | None, Ite
 
 def _batch_pairs(path: Path) -> list[tuple[str | None, Item, Item]]:
     pairs = []
-    for number, line in enumerate(_read_text(path, "batch file").splitlines(), 1):
+    for number, line in enumerate(read_text_file(path, "batch file").splitlines(), 1):
         if not line.strip():
             continue
         try:

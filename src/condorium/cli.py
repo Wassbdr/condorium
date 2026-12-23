@@ -14,7 +14,7 @@ from rich.prompt import Confirm, IntPrompt, Prompt
 from . import __version__
 from .analytics import traces
 from .compare_cli import compare_command, rank_command
-from .comparison import comparison_error, size_warning
+from .comparison import comparison_error, read_text_file, size_warning
 from .config import SETTINGS
 from .display import console, show_evaluation, show_prefilter, show_ranking
 from .llm import UnreadableReply
@@ -57,9 +57,9 @@ def _check_mode(mode: str) -> None:
 
 def _read_input(path: Path) -> str:
     try:
-        return path.read_text(encoding="utf-8")
-    except (OSError, UnicodeError):
-        raise _fail(f"cannot read {path}. Supply a readable UTF-8 file.") from None
+        return read_text_file(path, "file")
+    except ValueError as exc:
+        raise _fail(exc) from None
 
 
 def _saved(eval_id: str) -> dict:

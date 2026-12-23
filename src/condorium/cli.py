@@ -19,7 +19,8 @@ from .config import SETTINGS
 from .display import console, show_evaluation, show_prefilter, show_ranking
 from .llm import UnreadableReply
 
-app = typer.Typer(help="A calibrated idea committee: no flattery, no lazy rejection.",
+app = typer.Typer(help="Choose between written proposals with your own criteria, and check every "
+                       "reason in the text.",
                   no_args_is_help=True, pretty_exceptions_show_locals=False)
 bench_app = typer.Typer(invoke_without_command=True)
 app.add_typer(bench_app, name="bench")

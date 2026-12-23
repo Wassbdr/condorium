@@ -143,9 +143,10 @@ def build_app():
     import gradio as gr  # type: ignore[import-not-found]
 
     traces = demo_traces()
-    with gr.Blocks(title="Condorium: idea committee") as app:
-        gr.Markdown("# Condorium\nA committee of LLM agents judges an idea in two rounds "
-                    "(blind, then after deliberation). Guardrails are enforced in code.")
+    with gr.Blocks(title="Condorium: choose between written proposals") as app:
+        gr.Markdown("# Condorium\nChoose between written proposals with your own criteria, and "
+                    "check every reason in the text (Compare tab). The other tabs show the "
+                    "second mode, which criticises one idea in two rounds.")
         with gr.Tab("Examples (no key)"):
             choice = gr.Dropdown(list(traces), value=next(iter(traces), None),
                                  label="Trace")

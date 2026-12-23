@@ -19,7 +19,7 @@ flowchart LR
 
 See the [`panel compare` tutorial](tutorial.md) for custom YAML rubrics, batch JSONL runs and offline cache replay.
 
-The two texts are sorted by a hash of their content before any prompt, and the verdict is mapped back to your order. Swapping A and B therefore gives the same winner. This is a property of the protocol, not a proof that the model has no bias.
+The two texts are sorted by a hash of their content before any prompt, and the verdict is mapped back to your order. Swapping A and B therefore sends the same requests to the model, which [a test](../tests/test_swap.py) checks. The winner can still differ if the model answers the same request differently. This is a property of the protocol, not a proof that the model has no bias.
 
 `panel rank` runs this comparison on every pair. It adds no judgement of its own.
 

@@ -117,12 +117,12 @@ The judge, ChatEval, committee, and one jury member use
 The other jury members use `nvidia_nim/poolside/laguna-xs-2.1` and
 `nvidia_nim/moonshotai/kimi-k3.1-pro`. The benchmark requests non-thinking mode
 and caps Kimi's output at 768 tokens. An invalid ballot is recorded
-as an abstention, but still counts toward the number of ballots needed for
-a majority. If NIM still returns HTTP 429 after retries, the command saves
+as an abstention. In the jury it still counts toward the number of ballots
+needed for a majority. In the committee it does not: the majority is taken among
+the reviewers who voted. The report gives one total of unreadable replies for all
+methods, and the per-decision outputs are not published, so the files here cannot
+split that total by method. If NIM still returns HTTP 429 after retries, the command saves
 partial results and exits with status 75.
-
-The committee retries a review once at 768 output tokens when the original
-384-token response fails to parse and reported usage reached that cap.
 
 To replay the responses already in your own cache without making live calls
 (the separate results directory keeps the published `results.md` untouched):

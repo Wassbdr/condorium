@@ -46,7 +46,9 @@ The winner is A, B, or a tie. Read the blind votes and their quotes to
 see why reviewers preferred each item. Quotes that cannot be matched
 against the cited item are removed. A reviewer without surviving evidence
 abstains. If opposing reviewers go to debate, the debate votes are shown
-separately. Use `--json` for the same decision and the token counts in a
+separately. A short block gives the scores by criterion that each reviewer
+gave to the two items. A verdict with a single usable reviewer says so, and
+with none there is no verdict: the command fails. Use `--json` for the same decision and the token counts in a
 machine-readable result.
 
 ## Run a batch
@@ -107,6 +109,8 @@ Blind votes
 
 Model calls: 3, tokens: 1,276
 ```
+
+An earlier build printed this. The current version also says on the first line that only one reviewer gave a usable vote, and lists the scores by criterion.
 
 Read this as a weak result. A is the expected winner, but one vote out of three
 decided it: the two other reviewers gave no usable answer. A vote counts only

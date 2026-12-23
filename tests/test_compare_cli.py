@@ -162,3 +162,28 @@ def test_a_sentence_with_a_slash_or_a_number_stays_text():
     for value in ("Reuse existing equipment. Use and/or borrow", "3.5", "Reuse."):
         result = runner.invoke(app, ["compare", value, "Buy new equipment.", "--json"])
         assert "no file named" not in result.stderr, value
+
+
+def test_criterion_scores_are_in_the_text_output(monkeypatch):
+    def complete(*, model, messages, timeout, **kwargs):
+        system, user = messages[0]["content"], messages[1]["content"]
+        first = "a" if user.find("Reuse") < user.find("Buy") else "b"
+        other = "b" if first == "a" else "a"
+        scores = {first: {"cost": 5, "risk": 4}, other: {"cost": 2, "risk": 1}}
+        if "the Skeptic" in system:
+            scores = {first: {}, other: {}}
+        return json.dumps({"preferred": first, "confidence": 4, "scores": scores,
+                           "evidence": [{"proposal": first, "quote": "Reuse"}]})
+
+    monkeypatch.setattr(llm, "_completion", complete)
+    rubric = {"name": "R", "criteria": [{"name": n, "description": "D."} for n in ("cost", "risk")]}
+    for first, second, cost, risk in (("Reuse.", "Buy.", "5/2", "4/1"),
+                                      ("Buy.", "Reuse.", "2/5", "1/4")):
+        output = run_comparison(first, second, json.dumps(rubric))
+        assert ("Scores out of 5, Proposal A/Proposal B, by judge, skeptic, scientist\n"
+                f"  cost: {cost}, -, {cost}\n  risk: {risk}, -, {risk}\n") in output
+
+
+def test_the_scores_stay_short():
+    output = run_comparison("Reuse existing equipment.", "Buy new.", json.dumps(RUBRIC))
+    assert "Scores out of 5" in output and "  cost: 4/4, 4/4, 4/4" in output

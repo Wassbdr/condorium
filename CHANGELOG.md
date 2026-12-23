@@ -12,7 +12,7 @@
 - Add `panel rank` to order three or more proposals by comparing every pair, with cycles reported. The ranking is not measured.
 - Add `--max-calls` to `panel compare` and `panel rank`, and show the model calls and tokens of each comparison.
 - Install with one `uv tool install` command. The README covers your own proposals first, says when to use another tool, and moves the internals to `docs/how-it-works.md`.
-- Unknown evaluations, unreadable traces, missing files and settings that are not numbers give a one-line error instead of a Python traceback. Remove the `panel population` placeholder, which did nothing.
+- Unknown evaluations, unreadable traces, absent input files and settings that are not numbers give a one-line error instead of a Python traceback. Remove the `panel population` placeholder, which did nothing.
 - Mark an agent as revised when its score moves, whatever the model declares.
 - The GIF, MP4 and poster show one of the recorded runs.
 - `panel demo` replays two real recorded runs. The two hand-written examples moved to `panel demo --illustrative`. Only a trace with a `recorded` block is called recorded.
@@ -23,6 +23,14 @@
 - Strip more victory clues in the anti-leak filter: medal wording, "our victory", team rankings and non-dollar amounts.
 - Fix the Docker build, which failed on the missing benchmark rubrics.
 - Stop telling users that re-running `panel tournament` resumes it: each run gets a new id.
+- Untitled texts get the same neutral title, so swapping two quoted texts, batch rows or web fields sends the same requests.
+- A comparison where no reviewer gave a usable vote is an error, not a tie. A verdict from one reviewer says so. A mode without reviewers is refused.
+- A text that is too long, a model that does not reply in time, a server that is down and an unreadable reply each give their own one-line error. A very long text is announced before it is sent.
+- An argument that looks like a file must exist. PDF, DOCX and other binary files are refused.
+- `panel coach` keeps every accepted diff when two of them change the same file.
+- Every command defaults to the same model, the one of `panel compare`.
+- `panel compare` prints the scores by criterion.
+- plotly moved to the `report` extra, which `panel report` and `panel dashboard` need.
 
 ## 0.1.0
 

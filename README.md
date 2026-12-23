@@ -42,7 +42,10 @@ criteria:
 export NVIDIA_NIM_API_KEY=...             # default model of compare and rank
 export CONDORIUM_MODEL=openai/MODEL_NAME OPENAI_API_KEY=...
 export CONDORIUM_MODEL=ollama/llama3      # local model: no key, no text sent to a provider
+export CONDORIUM_LLM_TIMEOUT=600          # with a local model: seconds allowed per call
 ```
+
+A local model on a CPU is slow, and the default limit is 90 seconds per call. The one local run made here (llama.cpp, below) had the limit at 600 and took 198 seconds in all.
 
 **3. Compare.** Files or quoted text both work.
 
@@ -99,9 +102,9 @@ This measures `panel compare` only, on 44 pairs of proposals with a known better
 | Multi-LLM jury | 33% [24%, 42%] | 82% [65%, 95%] |
 | Single judge (1 call) | 39% [29%, 49%] | 68% [50%, 85%] |
 
-Position flip: how often the verdict changes when the two proposals swap places. The committee's 0% is a property of the protocol, which sorts the two texts by content before asking. Tone flip: how often it changes when the weaker one is rewritten enthusiastically. Lower is better for both.
+Position flip: how often the verdict changes when the two proposals swap places. The committee's 0% is a property of the protocol, which sorts the two texts by content before asking: both orders send the same requests, and the benchmark replays the same replies. Tone flip: how often it changes when the weaker one is rewritten enthusiastically. Lower is better for both.
 
-Every number comes from [benchmarks/results.md](benchmarks/results.md), and [a test](tests/test_readme_results.py) checks that they match. The run logged 95 replies that could not be parsed, across all methods. The per-decision outputs are not published, so a clone cannot recompute the report without new model calls.
+Every number comes from [benchmarks/results.md](benchmarks/results.md), and [a test](tests/test_readme_results.py) checks that they match. The run logged 95 replies that could not be parsed, across all methods; the published files do not split them by method. An unreadable ballot counts toward the majority needed in the jury, but not in the committee, where the majority is taken among the reviewers who voted. The per-decision outputs are not published, so a clone cannot recompute the report without new model calls.
 
 ## How it works
 

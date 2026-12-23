@@ -1,0 +1,103 @@
+{
+ "command": "panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml --model hosted_vllm/ministral",
+ "recorded": "2026-12-23",
+ "commit": "d8476fd",
+ "model": "Ministral-3-3B-Instruct-2512, Q4_K_M, llama.cpp b13368, 6 threads",
+ "machine": "AMD Ryzen 5 5600H, no GPU, busy with other work",
+ "seconds": 84,
+ "note": "First and only run of this version. A run on 2026-12-22 with an earlier build gave the same votes and token count in 198 seconds.",
+ "output": [
+  "Winner: Proposal A (only 1 of 3 reviewers gave a usable vote)",
+  "Debate: no",
+  "",
+  "Blind votes",
+  "  judge: abstain",
+  "  skeptic: a",
+  "    Proposal B: \"skip baseline measurements to give staff more time for deployment\"",
+  "  scientist: abstain",
+  "",
+  "Scores out of 5, Proposal A/Proposal B, by judge, skeptic, scientist",
+  "  feasibility: -, 5/1, 5/1",
+  "  measurement: -, 3/2, 5/1",
+  "",
+  "Model calls: 3, tokens: 1,276"
+ ],
+ "result": {
+  "winner": "a",
+  "initial": [
+   {
+    "role": "judge",
+    "preferred": null,
+    "confidence": 5,
+    "scores": {
+     "a": {},
+     "b": {}
+    },
+    "evidence": [],
+    "dropped": 1,
+    "parse_failure": "```json\n{\n  \"scores\": {\n    \"feasibility\": {\n      \"a\": 4,\n      \"b\": 3\n    },\n    \"measurement\": {\n      \"a\": 5,\n      \"b\": 1\n    }\n  },\n  \"preferred\": \"a\",\n  \"confidence\": 5,\n  \"evidence\": [\n    {\n      \"proposal\": \"a\",\n      \"quote\": \"\\\"measure idle power at ten desks for one week... repeat the measurements\\\"\"\n    }\n  ]\n}\n```",
+    "violations": [],
+    "violations_dropped": 0
+   },
+   {
+    "role": "skeptic",
+    "preferred": "a",
+    "confidence": 4,
+    "scores": {
+     "a": {
+      "feasibility": 5,
+      "measurement": 3
+     },
+     "b": {
+      "feasibility": 1,
+      "measurement": 2
+     }
+    },
+    "evidence": [
+     {
+      "proposal": "b",
+      "quote": "skip baseline measurements to give staff more time for deployment"
+     }
+    ],
+    "dropped": 0,
+    "parse_failure": null,
+    "violations": [],
+    "violations_dropped": 0
+   },
+   {
+    "role": "scientist",
+    "preferred": null,
+    "confidence": 5,
+    "scores": {
+     "b": {
+      "feasibility": 1,
+      "measurement": 1
+     },
+     "a": {
+      "feasibility": 5,
+      "measurement": 5
+     }
+    },
+    "evidence": [],
+    "dropped": 1,
+    "parse_failure": null,
+    "violations": [],
+    "violations_dropped": 0
+   }
+  ],
+  "debate": [],
+  "usage": {
+   "calls": 3,
+   "prompt_tokens": 978,
+   "completion_tokens": 298,
+   "total_tokens": 1276,
+   "estimated": false
+  },
+  "requirements": [],
+  "extraction_failure": null,
+  "extraction_tokens": 0,
+  "usable_reviewers": 1,
+  "debated": false,
+  "status": "ok"
+ }
+}

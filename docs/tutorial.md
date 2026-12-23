@@ -82,7 +82,7 @@ A small model on a CPU is slow. The three reviews are sent together and queue
 up, so raise the time allowed per call (90 seconds by default) with
 `CONDORIUM_LLM_TIMEOUT`. `CONDORIUM_RPM=0` turns off the pause between calls.
 
-This was run once here, with llama.cpp (build b13368) serving
+This was run here, with llama.cpp (build b13368) serving
 [Ministral 3 3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF)
 (`Q4_K_M` file, 2.1 GB) on a busy 12-thread CPU, without a GPU:
 
@@ -95,10 +95,11 @@ export CONDORIUM_LLM_TIMEOUT=600 CONDORIUM_RPM=0
 panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml --model hosted_vllm/ministral
 ```
 
-It took 198 seconds and printed:
+It took 84 seconds and printed this ([full replies](../showcase/results/local_compare.json); 198 seconds on a busier day,
+with the same votes):
 
 ```text
-Winner: Proposal A
+Winner: Proposal A (only 1 of 3 reviewers gave a usable vote)
 Debate: no
 
 Blind votes
@@ -107,10 +108,12 @@ Blind votes
     Proposal B: "skip baseline measurements to give staff more time for deployment"
   scientist: abstain
 
+Scores out of 5, Proposal A/Proposal B, by judge, skeptic, scientist
+  feasibility: -, 5/1, 5/1
+  measurement: -, 3/2, 5/1
+
 Model calls: 3, tokens: 1,276
 ```
-
-An earlier build printed this. The current version also says on the first line that only one reviewer gave a usable vote, and lists the scores by criterion.
 
 Read this as a weak result. A is the expected winner, but one vote out of three
 decided it: the two other reviewers gave no usable answer. A vote counts only

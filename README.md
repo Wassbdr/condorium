@@ -47,7 +47,7 @@ export CONDORIUM_MODEL=ollama/llama3      # local model: no key, no text sent to
 export CONDORIUM_LLM_TIMEOUT=600          # with a local model: seconds allowed per call
 ```
 
-A local model on a CPU is slow, and the default limit is 90 seconds per call. The one local run made here (llama.cpp, below) had the limit at 600 and took 198 seconds in all.
+A local model on a CPU is slow, and the default limit is 90 seconds per call. The run below (llama.cpp) had the limit at 600 and took 84 seconds in all.
 
 **3. Compare.** Files or quoted text both work.
 
@@ -58,10 +58,10 @@ panel rank a.md b.md c.md --rubric rubric.yaml --max-calls 40   # every pair, th
 
 Is there a hard limit, such as a maximum cost? Give it with `--brief "The pilot must cost no more than 5,000 USD."`. The code then compares the numbers itself, and a proposal over the limit loses when two reviewers report it. Without `--brief`, limits are read only from an opening paragraph that both texts share.
 
-This is a real output, on [two short examples](examples/pilot-a.md), with a 3B model on a laptop CPU (198 seconds). It is a weak one: two reviewers out of three gave no usable quote and were counted as abstaining. An earlier build printed this. The current version also says on the first line that only one reviewer gave a usable vote, and lists the scores by criterion.
+This is a real output, on [two short examples](examples/pilot-a.md), with a 3B model on a laptop CPU ([replies](showcase/results/local_compare.json)). It is a weak one, and the first line says so: two reviewers out of three did not quote the text exactly, so their votes do not count.
 
 ```text
-Winner: Proposal A
+Winner: Proposal A (only 1 of 3 reviewers gave a usable vote)
 Debate: no
 
 Blind votes
@@ -69,6 +69,10 @@ Blind votes
   skeptic: a
     Proposal B: "skip baseline measurements to give staff more time for deployment"
   scientist: abstain
+
+Scores out of 5, Proposal A/Proposal B, by judge, skeptic, scientist
+  feasibility: -, 5/1, 5/1
+  measurement: -, 3/2, 5/1
 
 Model calls: 3, tokens: 1,276
 ```

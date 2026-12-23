@@ -52,6 +52,7 @@ A local model on a CPU is slow, and the default limit is 90 seconds per call. Th
 **3. Compare.** Files or quoted text both work.
 
 ```bash
+panel compare a.md b.md --rubric rubric.yaml --estimate         # calls and tokens, sends nothing
 panel compare a.md b.md --rubric rubric.yaml
 panel rank a.md b.md c.md --rubric rubric.yaml --max-calls 40   # every pair, then a ranking
 ```

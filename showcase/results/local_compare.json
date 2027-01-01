@@ -1,7 +1,7 @@
 {
  "command": "panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml --model hosted_vllm/ministral",
  "recorded": "2026-12-23",
- "commit": "d8476fd",
+ "commit": "a46c049",
  "model": "Ministral-3-3B-Instruct-2512, Q4_K_M, llama.cpp b13368, 6 threads",
  "machine": "AMD Ryzen 5 5600H, no GPU, busy with other work",
  "seconds": 84,

@@ -1,5 +1,8 @@
 """Tournament: fan-out, provenance masking, clerk restricted to syntheses."""
 
+from typer.testing import CliRunner
+
+from condorium.cli import app
 from condorium.graph.build import compile_main_graph
 
 
@@ -51,6 +54,15 @@ def test_provenance_masked_from_committee(mock_llm, sandbox):
     provenances = {e["idea"].get("provenance") for e in result["evaluations"]}
     assert provenances <= {"hackathon", "scientist", "historian"}
     assert provenances  # re-attached after evaluation
+
+
+def test_the_ranking_printed_says_who_wrote_each_idea(mock_llm, sandbox):
+    result = CliRunner().invoke(app, ["tournament", "--sources", "hackathon", "--top", "2"],
+                                env={"COLUMNS": "200"})
+    assert result.exit_code == 0, result.output
+    table = result.output.split("Tournament ranking")[1].split("Action plan")[0]
+    rows = [line for line in table.splitlines() if line.startswith("│")]
+    assert len(rows) == 2 and all("hackathon" in row for row in rows), result.output
 
 
 def test_clerk_sees_syntheses_only(mock_llm, sandbox):

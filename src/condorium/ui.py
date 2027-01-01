@@ -1,7 +1,8 @@
-"""Small web UI: watch the committee deliberate, live or from a recorded run.
+"""Small web UI: watch the committee deliberate, live or from a trace file.
 
 `panel ui` (needs the `ui` extra). Live mode streams LangGraph node updates
-as they land; replay mode re-plays a recorded trace and needs no API key.
+as they land; the examples tab steps through a trace file (a recorded run or a
+hand-written example) and needs no API key.
 """
 
 from __future__ import annotations
@@ -18,12 +19,17 @@ from .comparison import (
     comparison_model,
     default_rubric_path,
     format_comparison,
+    size_warning,
 )
 from .config import SETTINGS
-from .display import believer_cap, format_score
+from .display import (
+    believer_cap,
+    debate_result,
+    disagreement_note,
+    format_score,
+    trace_label,
+)
 
-REPLAY_NOTE = ("> **Replay of a recorded run**: no LLM is called, no API key is needed. "
-               "The opinions below were recorded from a past live run.")
 LIVE_NOTE = "> **Live run**: every opinion below is being generated now by `{model}`."
 ORDER = ("judge", "believer", "scientist_eval", "skeptic", "investor", "strategist", "jury")
 
@@ -60,32 +66,42 @@ def render(record: dict, note: str, status: str = "") -> str:
                 "", "*No average is computed: disagreements are shown instead.*"]
         for d in syn.get("disagreements") or []:
             crit = ": **critical**" if d.get("critical") else ""
-            out.append(f"- **{d.get('topic', '')}** (gap {d.get('gap', '?')}: "
-                       f"{', '.join(d.get('agents', []))}){crit}: {d.get('positions', '')}")
-        if syn.get("debate_outcome"):
-            out.append(f"\n**Targeted debate:** {syn['debate_outcome']}: "
-                       f"{syn.get('debate_conclusion', '')}")
+            out.append(f"- **{d.get('topic', '')}** ({', '.join(d.get('agents', []))}: "
+                       f"{disagreement_note(record, d)}){crit}: {d.get('positions', '')}")
+        if debate := debate_result(record):
+            out.append(f"\n**Targeted debate:** {debate}")
         out += ["", f"**Next action:** {syn.get('action', '')}"]
     return "\n".join(out)
 
 
-def recorded_traces() -> dict[str, Path]:
-    return {p.stem: p for p in sorted(SETTINGS.demo_dir.glob("*.json"))}
+def trace_note(record: dict) -> str:
+    label, detail = trace_label(record)
+    return f"> **{label.capitalize()}**: {detail}."
+
+
+def demo_traces() -> dict[str, Path]:
+    """Recorded runs first, then the hand-written examples, told apart by name."""
+    recorded = {p.stem: p for p in sorted(SETTINGS.demo_dir.glob("*.json"))}
+    examples = {f"{p.stem} (illustrative)": p
+                for p in sorted(SETTINGS.illustrative_dir.glob("*.json"))}
+    return {**recorded, **examples}
 
 
 def replay(trace: Path, pause: float = 0.6) -> Iterator[str]:
-    """Re-play a recorded evaluation in the order the graph produced it."""
+    """Show a trace in the order the graph produces its parts."""
     full = json.loads(Path(trace).read_text(encoding="utf-8"))
     rec: dict = {"idea": full.get("idea", {}), "round1": {}, "round2": {}}
-    yield render(rec, REPLAY_NOTE, "intake…")
+    note = trace_note(full)
+    yield render(rec, note, "intake…")
     for stage in ("round1", "round2"):
         for name in [n for n in ORDER if n in full.get(stage, {})]:
             time.sleep(pause)
             rec[stage][name] = full[stage][name]
-            yield render(rec, REPLAY_NOTE, f"{stage.replace('round', 'round ')}: {name}")
+            yield render(rec, note, f"{stage.replace('round', 'round ')}: {name}")
     time.sleep(pause)
     rec["synthesis"] = full.get("synthesis") or {}
-    yield render(rec, REPLAY_NOTE, "replay finished")
+    rec["debate"] = full.get("debate") or {}
+    yield render(rec, note, "end of trace")
 
 
 def live(title: str, text: str, mode: str = "general") -> Iterator[str]:
@@ -113,7 +129,9 @@ def run_comparison(a: str, b: str, rubric_text: str, brief: str = "") -> str:
     model = comparison_model()
     try:
         criteria = Rubric.from_yaml(rubric_text)
-        return format_comparison(compare(a, b, criteria, model=model, brief=brief))
+        output = format_comparison(compare(a, b, criteria, model=model, brief=brief))
+        warning = size_warning(a, b, brief)
+        return f"{warning}\n\n{output}" if warning else output
     except Exception as exc:
         error = comparison_error(exc, model)
         if error is None:
@@ -124,19 +142,20 @@ def run_comparison(a: str, b: str, rubric_text: str, brief: str = "") -> str:
 def build_app():
     import gradio as gr  # type: ignore[import-not-found]
 
-    traces = recorded_traces()
-    with gr.Blocks(title="Condorium: idea committee") as app:
-        gr.Markdown("# Condorium\nA committee of LLM agents judges an idea in two rounds "
-                    "(blind, then after deliberation). Guardrails are enforced in code.")
-        with gr.Tab("Replay (no key)"):
+    traces = demo_traces()
+    with gr.Blocks(title="Condorium: choose between written proposals") as app:
+        gr.Markdown("# Condorium\nChoose between written proposals with your own criteria, and "
+                    "check every reason in the text (Compare tab). The other tabs show the "
+                    "second mode, which criticises one idea in two rounds.")
+        with gr.Tab("Examples (no key)"):
             choice = gr.Dropdown(list(traces), value=next(iter(traces), None),
-                                 label="Recorded run")
-            play = gr.Button("Replay deliberation", variant="primary")
-            replay_out = gr.Markdown(REPLAY_NOTE)
+                                 label="Trace")
+            play = gr.Button("Play deliberation", variant="primary")
+            replay_out = gr.Markdown("Pick a trace and press play. No model is called.")
             play.click(lambda name: (yield from replay(traces[name])), choice, replay_out)
         with gr.Tab("Live"):
             gr.Markdown(f"Model: `{SETTINGS.model}` (set `CONDORIUM_MODEL` and the provider "
-                        "key, e.g. `ANTHROPIC_API_KEY` or `NVIDIA_NIM_API_KEY`).")
+                        "key; the default model needs `NVIDIA_NIM_API_KEY`).")
             title = gr.Textbox(label="Title", value="Compost Courier")
             text = gr.Textbox(label="Idea", lines=4, value=(
                 "Restaurants hand food scraps to community gardens; a driver app batches "
@@ -149,7 +168,8 @@ def build_app():
                 try:
                     yield from live(t, x, m)
                 except Exception as exc:  # surface provider/key errors in the page
-                    yield f"**Live run failed:** `{type(exc).__name__}: {str(exc)[:300]}`"
+                    message = comparison_error(exc, SETTINGS.model) or type(exc).__name__
+                    yield f"**Live run failed:** {message}"
 
             go.click(run_live, [title, text, mode], live_out)
         with gr.Tab("Compare"):

@@ -8,9 +8,9 @@ guardrail measurable.
 
 ```bash
 git clone https://github.com/Wassbdr/condorium && cd condorium
-uv venv && uv pip install -e ".[dev]"
-pytest                    # no API key needed: the LLM is fully mocked
-panel demo                # no API key needed either
+make install              # creates .venv with the dev tools (needs uv)
+make test                 # no API key needed: the LLM is fully mocked
+make demo                 # no API key needed either
 ```
 
 ## The easiest contribution: a community agent
@@ -49,8 +49,8 @@ See [Architecture](docs/architecture.md) for the execution flow and invariants.
 
 ## PR checklist
 
-- [ ] `pytest` green (CI runs it on 3.11 and 3.12, keyless)
-- [ ] `ruff check src tests scripts` clean
+- [ ] `make test` green (CI runs it on 3.11, 3.12 and 3.13, keyless)
+- [ ] `make lint` and `make typecheck` clean
 - [ ] prompt changes: explain the expected effect on the sycophancy bench or
       the winner bench: that's the project's currency
 - [ ] agent rubric changes by hand also get a line in `agents/CHANGELOG.md`

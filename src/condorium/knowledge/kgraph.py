@@ -16,9 +16,6 @@ import networkx as nx
 
 from ..config import SETTINGS
 
-NODE_TYPES = {"Project", "Hackathon", "Tech", "Theme", "Paper", "Pattern"}
-EDGE_TYPES = {"WON", "USES", "ABOUT", "INSPIRED_BY", "EXPLOITS_PATTERN"}
-
 
 def _graph_file() -> Path:
     return SETTINGS.knowledge_dir / "graph.json"
@@ -91,16 +88,6 @@ def neighbors_of_type(g: nx.MultiDiGraph, node: str, node_type: str) -> set[str]
         if g.nodes[nbr].get("type") == node_type:
             out.add(nbr)
     return out
-
-
-def project_similarity(g: nx.MultiDiGraph, a: str, b: str) -> float:
-    """Jaccard over shared Tech/Theme/Pattern neighborhoods."""
-    score = 0.0
-    for t in ("Tech", "Theme", "Pattern"):
-        na, nb = neighbors_of_type(g, a, t), neighbors_of_type(g, b, t)
-        if na or nb:
-            score += len(na & nb) / len(na | nb)
-    return score / 3
 
 
 def nearest_projects_to_context(g: nx.MultiDiGraph, techs: list[str], themes: list[str],

@@ -19,6 +19,13 @@ FAKE_PAPER = {
 }
 
 
+def has_leak(text: str) -> bool:
+    """Whether a text still holds a clue that the benchmark must remove."""
+    from condorium.bench.antileak import _COMPILED
+
+    return any(pattern.search(text) for pattern in _COMPILED)
+
+
 @pytest.fixture(autouse=True)
 def isolate_llm_environment(monkeypatch):
     monkeypatch.setenv("CONDORIUM_RPM", "0")

@@ -136,3 +136,28 @@ def test_non_transient_llm_errors_not_retried(monkeypatch):
     with pytest.raises(AuthenticationError):
         llm.complete_text("s", "u")
     assert len(calls) == 1
+
+
+def test_two_accepted_diffs_on_one_file_both_stay(coach_llm, coach_sandbox):
+    from typer.testing import CliRunner
+
+    from condorium.cli import app
+
+    _seed_bench_errors(coach_sandbox, n=4)
+    cases = ["bench-0", "bench-1", "bench-2"]
+    rule = {"agent_file": "committee/believer.md", "case_ids": cases, "metric": "m"}
+    coach_llm.proposals = [
+        {**rule, "rule_in_cause": "1. GENERIC IDEAS GET NO LOVE.",
+         "replacement": "1. GENERIC IDEAS GET TOUGH LOVE."},
+        {**rule, "rule_in_cause": "PRECEDENT REQUIRED.", "replacement": "TWO PRECEDENTS REQUIRED."},
+        # its rule is gone once the first one is applied: it must not undo anything
+        {**rule, "rule_in_cause": "GENERIC IDEAS GET NO LOVE.", "replacement": "LOST."},
+    ]
+    result = CliRunner().invoke(app, ["coach"], input="y\ny\ny\n")
+    assert result.exit_code == 0, result.output
+    changed = (coach_sandbox / "agents" / "committee" / "believer.md").read_text()
+    assert "TOUGH LOVE" in changed and "TWO PRECEDENTS" in changed and "LOST" not in changed
+    assert "2/3 diffs applied" in result.output and "no longer in the file" in result.output
+    changelog = (coach_sandbox / "agents" / "CHANGELOG.md").read_text()
+    assert changelog.count("```diff") - (REPO / "agents" / "CHANGELOG.md").read_text().count(
+        "```diff") == 2

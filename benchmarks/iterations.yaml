@@ -62,8 +62,7 @@
     Across the interrupted subset and the complete test, 4,531 new responses
     were cached in 9,060 attempts, including 4,495 HTTP 429s. The final-pass
     counters are shown in the test header; the complete result replayed with
-    zero live calls from the private cache. Only new synthetic responses are
-    published because ICLR responses can quote unlicensed text.
+    zero live calls from the private cache. Neither the cache nor the per-decision outputs are published in the repository.
   split: test
   seeds: [0, 1, 2]
   dataset_version: 2

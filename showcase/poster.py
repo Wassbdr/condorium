@@ -1,7 +1,7 @@
-"""poster.png (1280x720): each agent's score per round for the replayed run,
-the believer cap, the verdict, and the held-out pairwise headline.
+"""poster.png (1280x720): each agent's score per round for one trace,
+the believer cap and the verdict.
 
-usage: python showcase/poster.py TRACE.json [test.json] OUT.png
+usage: python showcase/poster.py TRACE.json OUT.png
 """
 
 from __future__ import annotations
@@ -15,15 +15,18 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from condorium.bench.pairwise_metrics import metrics  # noqa: E402
-from condorium.display import believer_cap  # noqa: E402
+from condorium.display import (  # noqa: E402
+    believer_cap,
+    disagreement_note,
+    trace_label,
+)
 
 ORDER = ("judge", "believer", "scientist_eval", "skeptic", "investor", "strategist", "jury")
 BG, FG, DIM = "#0f172a", "#e2e8f0", "#94a3b8"
 R1C, R2C, CAPC = "#64748b", "#38bdf8", "#f87171"
 
 
-def main(trace: Path, results: Path | None, out: Path) -> None:
+def main(trace: Path, out: Path) -> None:
     rec = json.loads(trace.read_text(encoding="utf-8"))
     r1, r2 = rec.get("round1", {}), rec.get("round2", {})
     names = [n for n in ORDER if n in r1 or n in r2]
@@ -31,9 +34,10 @@ def main(trace: Path, results: Path | None, out: Path) -> None:
 
     fig.text(0.04, 0.93, "Condorium: a committee that checks its evidence",
              color=FG, fontsize=22, weight="bold")
-    fig.text(0.04, 0.885, "REPLAY OF A RECORDED RUN", color="#0f172a", fontsize=11,
+    label = trace_label(rec)[0]
+    fig.text(0.04, 0.885, label, color="#0f172a", fontsize=11,
              weight="bold", bbox={"facecolor": "#facc15", "edgecolor": "none", "pad": 3})
-    fig.text(0.245, 0.885, f"“{rec['idea']['title']}”: every agent's score, blind round 1 "
+    fig.text(0.29, 0.885, f"“{rec['idea']['title']}”: every agent's score, blind round 1 "
              "vs round 2 after deliberation", color=DIM, fontsize=12)
 
     ax = fig.add_axes([0.14, 0.16, 0.48, 0.66], facecolor=BG)
@@ -60,8 +64,10 @@ def main(trace: Path, results: Path | None, out: Path) -> None:
     if cap is not None and "believer" in names:
         i = names.index("believer")
         ax.plot([cap, cap], [i - 0.4, i + 0.4], color=CAPC, lw=3)
-        ax.text(cap + 0.1, i + 0.42, f"cap = median(others' R1) + 3 = {cap:g}", color=CAPC,
-                fontsize=10)
+        left = cap > 5  # keep the label inside the plot
+        ax.text(cap - 0.1 if left else cap + 0.1, i + 0.42,
+                f"cap = median(others' R1) + 3 = {cap:g}", color=CAPC, fontsize=10,
+                ha="right" if left else "left")
     ax.set_yticks(list(y), names, color=FG, fontsize=12)
     ax.set_xlim(0, 10.5)
     ax.set_ylim(len(names) - 0.4, -0.7)
@@ -82,28 +88,16 @@ def main(trace: Path, results: Path | None, out: Path) -> None:
              weight="bold")
     fig.text(0.66, 0.745, "Disagreements instead of an average", color=DIM, fontsize=11)
     lines = []
-    for d in (syn.get("disagreements") or [])[:2]:
-        lines.append(f"• {d.get('topic', '')} (gap {d.get('gap', '?')}: "
-                     f"{' vs '.join(d.get('agents', []))})")
+    for d in syn.get("disagreements") or []:
+        lines.append(f"• {d.get('topic', '')} ({' and '.join(d.get('agents', []))}: "
+                     f"{disagreement_note(rec, d)})")
     import textwrap
 
     body = "\n".join(textwrap.fill(line, 46) for line in lines) or "• none recorded"
     fig.text(0.66, 0.72, body, color=FG, fontsize=11, va="top", linespacing=1.4)
 
-    if results and results.exists():
-        rep = json.loads(results.read_text(encoding="utf-8"))
-        fig.text(0.66, 0.42, "Pairwise accuracy, frozen v4 (95% CI)", color=FG,
-                 fontsize=12, weight="bold")
-        rows = [("committee", "Committee"), ("chateval", "ChatEval"), ("judge", "Judge"),
-                ("jury", "Jury"), ("judge_1call", "Judge, 1 call")]
-        for k, (key, label) in enumerate(rows):
-            acc = metrics([r for r in rep["decisions"] if r["method"] == key])["accuracy"]
-            assert acc is not None
-            interval = f"{acc.value:.0%} [{acc.lo:.0%}, {acc.hi:.0%}]"
-            fig.text(0.66, 0.385 - 0.035 * k, f"{label:16}{interval}", color=FG,
-                     fontsize=11, family="monospace")
-        fig.text(0.66, 0.175, f"{rep['pair_count']} held-out pairs, seeds {rep['seeds']}\n"
-                 "Nemotron Super VL via NIM", color=DIM, fontsize=9)
+    detail = textwrap.fill(trace_label(rec)[1], 46)
+    fig.text(0.66, 0.2, detail, color=DIM, fontsize=11, va="top", linespacing=1.4)
 
     fig.text(0.04, 0.04, "Guardrails enforced in code: believer cap · citations limited to "
              "papers retrieved in the run · neutral scientist scores ∅ · no score averaging",
@@ -112,5 +106,4 @@ def main(trace: Path, results: Path | None, out: Path) -> None:
 
 
 if __name__ == "__main__":
-    args = [Path(a) for a in sys.argv[1:]]
-    main(args[0], args[1] if len(args) == 3 else None, args[-1])
+    main(Path(sys.argv[1]), Path(sys.argv[2]))

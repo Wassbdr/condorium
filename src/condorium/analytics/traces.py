@@ -39,8 +39,27 @@ def save_run(run: dict) -> Path:
     return path
 
 
+class TraceError(ValueError):
+    """A trace that cannot be read, with a message meant for the user."""
+
+
+def read_trace(path: Path) -> dict:
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise TraceError(f"Cannot read {path} as a trace. Give a trace.json file written by "
+                         "`panel eval`.") from exc
+    if not isinstance(record, dict) or not record.keys() & {"idea", "round1", "synthesis"}:
+        raise TraceError(f"{path} is not an evaluation trace.")
+    return record
+
+
 def load_eval(eval_id: str) -> dict:
-    return json.loads((SETTINGS.evaluations_dir / eval_id / "trace.json").read_text(encoding="utf-8"))
+    path = SETTINGS.evaluations_dir / eval_id / "trace.json"
+    if not path.is_file():
+        raise TraceError(f"No evaluation named {eval_id!r} in {SETTINGS.evaluations_dir}. "
+                         "Run `panel history` to list them.")
+    return read_trace(path)
 
 
 def list_evals() -> list[dict]:

@@ -82,26 +82,40 @@ def propose(max_error_chars: int = 30000) -> list[dict]:
         old_text = path.read_text(encoding="utf-8")
         if p["rule_in_cause"] not in old_text:
             continue  # the quoted rule must actually exist
-        new_text = old_text.replace(p["rule_in_cause"], p["replacement"], 1)
-        p["diff"] = "".join(difflib.unified_diff(
-            old_text.splitlines(keepends=True), new_text.splitlines(keepends=True),
-            fromfile=f"a/agents/{p['agent_file']}", tofile=f"b/agents/{p['agent_file']}",
-        ))
-        p["_new_text"] = new_text
+        p["diff"] = _diff(p, old_text)[1]
         validated.append(p)
     return validated
 
 
-def apply_proposal(proposal: dict) -> None:
-    """Called ONLY after explicit human acceptance of this individual diff."""
+def _diff(proposal: dict, old_text: str) -> tuple[str, str]:
+    """The text once the proposal is applied, and the diff that leads there."""
+    new_text = old_text.replace(proposal["rule_in_cause"], proposal["replacement"], 1)
+    name = proposal["agent_file"]
+    return new_text, "".join(difflib.unified_diff(
+        old_text.splitlines(keepends=True), new_text.splitlines(keepends=True),
+        fromfile=f"a/agents/{name}", tofile=f"b/agents/{name}",
+    ))
+
+
+def apply_proposal(proposal: dict) -> bool:
+    """Called ONLY after explicit human acceptance of this individual diff.
+
+    The file is read again, so an earlier accepted diff is kept. Returns False,
+    without writing, when that diff removed the rule this one quotes.
+    """
     path = SETTINGS.agents_dir / proposal["agent_file"]
-    path.write_text(proposal["_new_text"], encoding="utf-8")
+    old_text = path.read_text(encoding="utf-8")
+    if proposal["rule_in_cause"] not in old_text:
+        return False
+    new_text, diff = _diff(proposal, old_text)
+    path.write_text(new_text, encoding="utf-8")
     changelog = SETTINGS.agents_dir / "CHANGELOG.md"
     entry = (
         f"\n## {time.strftime('%Y-%m-%d')} — {proposal['agent_file']}\n\n"
         f"**Metric**: {proposal.get('metric', 'n/a')}\n"
         f"**Cases**: {', '.join(proposal.get('case_ids', []))}\n"
         f"**Rationale**: {proposal.get('rationale', '')}\n\n"
-        f"```diff\n{proposal['diff']}\n```\n"
+        f"```diff\n{diff}\n```\n"
     )
     changelog.write_text(changelog.read_text(encoding="utf-8") + entry, encoding="utf-8")
+    return True

@@ -6,18 +6,24 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DEFAULT_MODEL = "anthropic/claude-sonnet-4-6"
+# one default for every command, so that one key is enough
+DEFAULT_MODEL = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
 
 COMMITTEE_GENERAL = ["judge", "believer", "scientist_eval", "skeptic", "investor", "strategist"]
 COMMITTEE_HACKATHON = COMMITTEE_GENERAL + ["jury"]
 
-# Prompts and demo traces bundled in the wheel (pyproject force-include):
+# Prompts and example traces bundled in the wheel (pyproject force-include):
 # used when the working root has none, e.g. after `pip install` / `uvx`.
 BUNDLED_DIR = Path(__file__).resolve().parent / "_data"
 
-# Agents whose round-1 work includes live research: they get a longer timeout,
-# run in the same parallel fan-out and never block the others.
-RESEARCH_AGENTS = {"scientist_eval"}
+def _env_int(name: str, default: int | None) -> int | None:
+    value = os.environ.get(name)
+    if not value:
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        raise SystemExit(f"Error: {name} must be a whole number, not {value!r}.") from None
 
 
 def _repo_root() -> Path:
@@ -43,13 +49,15 @@ class Settings:
     model: str = field(default_factory=lambda: os.environ.get("CONDORIUM_MODEL", DEFAULT_MODEL))
     lang: str = field(default_factory=lambda: os.environ.get("CONDORIUM_LANG", "en"))
     root: Path = field(default_factory=_repo_root)
-    llm_timeout: int = 90
+    # seconds per model call; raise it for a slow local model
+    llm_timeout: int = field(
+        default_factory=lambda: _env_int("CONDORIUM_LLM_TIMEOUT", 90) or 90)
     research_timeout: int = 240  # scientist round-1 (papers + web)
     llm_retries: int = field(
-        default_factory=lambda: int(os.environ.get("CONDORIUM_LLM_RETRIES", "2")))
+        default_factory=lambda: _env_int("CONDORIUM_LLM_RETRIES", 2) or 0)
     # forwarded to the provider when set (bench runs pin it for reproducibility)
     llm_seed: int | None = field(
-        default_factory=lambda: int(s) if (s := os.environ.get("CONDORIUM_SEED")) else None)
+        default_factory=lambda: _env_int("CONDORIUM_SEED", None))
 
     @property
     def agents_dir(self) -> Path:
@@ -60,8 +68,17 @@ class Settings:
 
     @property
     def demo_dir(self) -> Path:
-        candidates = (self.root / "fixtures" / "demo", BUNDLED_DIR / "fixtures" / "demo",
-                      Path(__file__).resolve().parents[2] / "fixtures" / "demo")
+        """Traces of real runs."""
+        return self._fixtures("demo")
+
+    @property
+    def illustrative_dir(self) -> Path:
+        """Examples written by hand, never presented as model output."""
+        return self._fixtures("illustrative")
+
+    def _fixtures(self, name: str) -> Path:
+        candidates = (self.root / "fixtures" / name, BUNDLED_DIR / "fixtures" / name,
+                      Path(__file__).resolve().parents[2] / "fixtures" / name)
         return next((c for c in candidates if c.is_dir()), candidates[0])
 
     @property

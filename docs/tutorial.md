@@ -1,17 +1,26 @@
 # Compare your own proposals
 
-Install from the repository with `make install`, then activate the environment:
+Install the `panel` command:
 
 ```sh
-source .venv/bin/activate
+uv tool install "condorium[ui] @ git+https://github.com/Wassbdr/condorium"
 ```
+
+The examples below use files from the repository. Clone it to run them as
+written, or use your own files.
 
 ## Write a rubric
 
 Give your rubric a name and list the criteria that should separate a stronger
 proposal from a weaker one. Each criterion needs a unique name and a one-line
 description. Write descriptions that point to something a reviewer can find
-in the proposal. See [the pilot rubric](../examples/pilot-rubric.yaml) for a
+in the proposal.
+
+Criteria have no `weight`. Each reviewer gives one overall preference for A or
+B, so there is no sum that a weight could change. Say in the description what
+matters most, for example `The budget limit matters more than any other point`.
+
+See [the pilot rubric](../examples/pilot-rubric.yaml) for a
 worked example. JSON files use the same fields.
 
 ## Compare two items
@@ -26,7 +35,8 @@ panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-ru
 ```
 
 You can also pass quoted inline text. Use `--text` when that text resembles
-a path, such as a sentence that ends in `.md`. Omit `--rubric` to use
+a path, such as a sentence that ends in `.md`, or a single word with a slash or
+an extension. Files must be plain text: convert a PDF or a DOCX first. Omit `--rubric` to use
 the default proposal rubric. To paste proposals and edit a rubric in a
 browser, install the `ui` extra and open the Compare tab in `panel ui`.
 Use `--brief 'The pilot must cost no more than $500.'` (or the optional shared
@@ -36,7 +46,9 @@ The winner is A, B, or a tie. Read the blind votes and their quotes to
 see why reviewers preferred each item. Quotes that cannot be matched
 against the cited item are removed. A reviewer without surviving evidence
 abstains. If opposing reviewers go to debate, the debate votes are shown
-separately. Use `--json` for the same decision and the token counts in a
+separately. A short block gives the scores by criterion that each reviewer
+gave to the two items. A verdict with a single usable reviewer says so, and
+with none there is no verdict: the command fails. Use `--json` for the same decision and the token counts in a
 machine-readable result.
 
 ## Run a batch
@@ -57,6 +69,86 @@ panel compare --batch pairs.jsonl --rubric examples/pilot-rubric.yaml --json
 
 The command emits one JSON object per pair in input order. Without
 `--json`, it prints the votes and evidence for each pair.
+
+## Without a paid key: a local model
+
+`ollama/NAME` uses Ollama, and `hosted_vllm/NAME` with `HOSTED_VLLM_API_BASE`
+uses a server with an OpenAI-compatible address, such as llama.cpp or vLLM,
+without a key. Only llama.cpp was tried here. (`openai/NAME` with `OPENAI_API_BASE` also
+reaches such a server, but the client then wants `OPENAI_API_KEY` set to any
+word.)
+
+A small model on a CPU is slow. The three reviews are sent together and queue
+up, so raise the time allowed per call (90 seconds by default) with
+`CONDORIUM_LLM_TIMEOUT`. `CONDORIUM_RPM=0` turns off the pause between calls.
+
+This was run here, with llama.cpp (build b13368) serving
+[Ministral 3 3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF)
+(`Q4_K_M` file, 2.1 GB) on a busy 12-thread CPU, without a GPU:
+
+```sh
+llama-server -m Ministral-3-3B-Instruct-2512-Q4_K_M.gguf --alias ministral -c 8192 -np 1 -t 6 --host 127.0.0.1 --port 8089
+
+# in another terminal
+export HOSTED_VLLM_API_BASE=http://127.0.0.1:8089/v1
+export CONDORIUM_LLM_TIMEOUT=600 CONDORIUM_RPM=0
+panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml --model hosted_vllm/ministral
+```
+
+It took 84 seconds and printed this ([full replies](../showcase/results/local_compare.json); 198 seconds the day before,
+with the same votes):
+
+```text
+Winner: Proposal A (only 1 of 3 reviewers gave a usable vote)
+Debate: no
+
+Blind votes
+  judge: abstain
+  skeptic: a
+    Proposal B: "skip baseline measurements to give staff more time for deployment"
+  scientist: abstain
+
+Scores out of 5, Proposal A/Proposal B, by judge, skeptic, scientist
+  feasibility: -, 5/1, 5/1
+  measurement: -, 3/2, 5/1
+
+Model calls: 3, tokens: 1,276
+```
+
+Read this as a weak result. A is the expected winner, but one vote out of three
+decided it: the two other reviewers gave no usable answer. A vote counts only
+when the reply is complete and quotes the text. Small models often fail at this.
+Nothing here measures how often a local model is right.
+
+With Ollama, the same comparison would be the command below. It was not tried
+here.
+
+```sh
+ollama pull llama3
+CONDORIUM_LLM_TIMEOUT=600 CONDORIUM_RPM=0 panel compare examples/pilot-a.md examples/pilot-b.md --rubric examples/pilot-rubric.yaml --model ollama/llama3
+```
+
+`panel eval` takes the model from `CONDORIUM_MODEL` instead of `--model`, and
+makes many more calls. It was not tried with a local model.
+
+## Rank three or more
+
+```sh
+panel rank one.md two.md three.md --rubric examples/pilot-rubric.yaml
+```
+
+Every pair is compared by the same committee. A win is 1 point, a tie 0.5.
+Equal points are shown as equal. If A beats B, B beats C and C beats A, the
+cycle is reported. You get each duel with its votes and the checked quotes.
+
+The number of duels grows fast: 3 proposals make 3 duels, 5 make 10, 10 make 45.
+Before starting, the command prints the number of duels and the largest number
+of model calls: 5 per duel, plus the reading of hard requirements. Retries of
+failed calls come on top. `--max-calls N` stops at N calls sent, keeps the
+finished duels and gives no ranking. With `CONDORIUM_CACHE` set, run the same
+command again to continue: finished calls are not sent twice.
+
+Only the comparison of two proposals has been benchmarked. This ranking has not.
 
 ## Use the Python API
 

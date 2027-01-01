@@ -148,12 +148,6 @@ def _system_calls(system: str, ev: dict) -> int:
     return 1
 
 
-def evaluate_entry(title: str, text: str, mode: str, seed: int) -> dict:
-    committee = run_committee(title, text, mode)
-    judge = run_single_judge(title, text, mode, committee["usage"]["total_tokens"], seed)
-    return {"committee": committee, "judge": judge}
-
-
 # Finished entries are appended here (JSONL) so an interrupted live run
 # (rate limit, crash) resumes without re-paying them; set by run_versus.
 ENTRY_CACHE: Path | None = None
@@ -178,7 +172,7 @@ def _cached(key: str, compute: Callable[[], dict]) -> dict:
 
 
 def evaluate_entry_cached(title: str, text: str, mode: str, seed: int) -> dict:
-    """`evaluate_entry` with the committee and the judge cached separately, so a
+    """Both methods on one entry, the committee and the judge cached separately, so a
     crash during judge sampling does not lose the committee run."""
     key = _entry_key(title, text, mode, seed)
     committee = _cached(key + ":committee", lambda: run_committee(title, text, mode))

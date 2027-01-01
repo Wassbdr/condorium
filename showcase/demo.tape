@@ -1,4 +1,4 @@
-# Replays one recorded deliberation (no API key, no LLM call).
+# Replays one recorded run (no API key, no LLM call now).
 # Rendered by showcase/make_showcase.sh; do not edit outputs by hand.
 Output showcase/demo.gif
 Output showcase/demo.mp4
@@ -11,16 +11,16 @@ Set Width 1280
 Set Height 880
 Set Padding 18
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 35ms
 Set Framerate 12
 
+# the command starts off screen, so that the first frame already has content
 Hide
 Type "export COLUMNS=118 PS1='$ '; clear"
 Enter
+Sleep 1s
+Type "panel demo $DEMO_TRACE --pause 6"
+Enter
+Sleep 8s
 Show
 
-Type "panel demo $DEMO_TRACE --pause 3.5"
-Sleep 400ms
-Enter
-Sleep 22s
-Sleep 6s
+Sleep 30s

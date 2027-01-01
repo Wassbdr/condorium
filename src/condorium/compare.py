@@ -14,14 +14,17 @@ from dataclasses import asdict, dataclass, field, replace
 from threading import Lock
 from typing import Literal, cast
 
-from .bench.pairset import Item, Rubric, Side, opposite
+from .config import DEFAULT_MODEL
 from .llm import complete_text, parse_json, usage_meter
 from .prompts import load_prompt, render
+from .rubric import Item, RubricData, Side, opposite
 
-MODEL = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
+MODEL = DEFAULT_MODEL
 TEMPERATURE = 0.7
 MAX_TOKENS = 384
 ROLES = ("judge", "skeptic", "scientist")
+# the title of a text that has none: it must not tell the order the texts were given in
+NEUTRAL_TITLE = "Untitled"
 PROTOCOL = "v4"
 _FOLDER = "committee/pairwise"
 _MAX_REQUIREMENTS = 5
@@ -65,13 +68,15 @@ class Review:
 class Comparison:
     """The winning side, blind reviews, debate reviews, and token usage."""
 
-    winner: Winner
+    winner: Winner | None
     initial: list[Review]
     debate: list[Review]
     usage: dict
     requirements: tuple[str, ...] = ()
     extraction_failure: str | None = None
     extraction_tokens: int = 0
+    # reviewers whose vote or checked violation can carry the verdict
+    usable_reviewers: int = len(ROLES)
 
     @property
     def dropped(self) -> int:
@@ -95,13 +100,13 @@ def sample_seed(seed: int, method: str, variant_id: str, call_index: int) -> int
     return int.from_bytes(hashlib.sha256(raw.encode()).digest()[:4], "big") & 0x7FFFFFFF
 
 
-def proposal_input(a: Item, b: Item, rubric: Rubric) -> str:
+def proposal_input(a: Item, b: Item, rubric: RubricData) -> str:
     return render(load_prompt("system/pairwise_input.md").body, rubric_name=rubric["name"],
                   criteria=json.dumps(rubric["criteria"], ensure_ascii=False),
                   a_title=a["title"], a_text=a["text"], b_title=b["title"], b_text=b["text"])
 
 
-def _committee_input(a: Item, b: Item, rubric: Rubric, brief: str) -> str:
+def _committee_input(a: Item, b: Item, rubric: RubricData, brief: str) -> str:
     a_parts, b_parts = (item["text"].split("\n\n") for item in (a, b))
     shared = 0
     for first, second in zip(a_parts, b_parts, strict=False):
@@ -128,7 +133,7 @@ def _problem_brief(a: Item, b: Item, brief: str) -> str:
     return ""
 
 
-def _criteria(rubric: Rubric) -> str:
+def _criteria(rubric: RubricData) -> str:
     return "\n".join(f"{c['name']}: {c['description']}" for c in rubric["criteria"])
 
 
@@ -147,6 +152,12 @@ class Requirements:
 
 
 _NUMBER = re.compile(r"(?<![\w.])[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\w|[.,]\d)")
+
+
+def _states(quote: str, number: int | float) -> bool:
+    """Whether this number is written in the quote."""
+    tokens = (match[0].replace(",", "") for match in _NUMBER.finditer(quote))
+    return any(number == (float(token) if "." in token else int(token)) for token in tokens)
 
 
 def _number(value: object) -> int | float | None:
@@ -175,11 +186,7 @@ def _requirement(row: object, brief: str) -> Requirement | None:
         return Requirement(quote, kind, None, unit)
     if kind not in ("max", "min") or (number := _number(limit)) is None:
         return None
-    for match in _NUMBER.finditer(quote):
-        token = match[0].replace(",", "")
-        if number == (float(token) if "." in token else int(token)):
-            return Requirement(quote, kind, number, unit)
-    return None
+    return Requirement(quote, kind, number, unit) if _states(quote, number) else None
 
 
 def _extract(brief: str, criteria: str, model: str) -> Requirements:
@@ -411,6 +418,11 @@ def _quote(value: object) -> str:
     return " ".join(value.split()) if isinstance(value, str) else ""
 
 
+def _is_reason(quote: str) -> bool:
+    """A letter or a short word such as "the" is found in any text: it supports nothing."""
+    return len(quote) > 3 or any(c.isdigit() for c in quote)
+
+
 def _violation_sides(review: Review) -> frozenset[Side]:
     return frozenset(v.proposal for v in review.violations)
 
@@ -435,11 +447,12 @@ def _swap_review(review: Review) -> Review:
     )
 
 
-def _normalize(role: str, raw: str, a: Item, b: Item, rubric: Rubric,
+def _normalize(role: str, raw: str, a: Item, b: Item, rubric: RubricData,
                requirements: tuple[Requirement, ...] = (), initial: Review | None = None) -> Review:
     data = _review_json(raw)
     preference = _preference(data.get("preferred"))
-    texts = {side: tuple(" ".join(part.split()) for part in (item["title"], item["text"]))
+    texts = {side: tuple(" ".join(part.split()) for part in (item["title"], item["text"])
+                         if part != NEUTRAL_TITLE)
              for side, item in (("a", a), ("b", b))}
     evidence = []
     dropped = 0
@@ -448,7 +461,8 @@ def _normalize(role: str, raw: str, a: Item, b: Item, rubric: Rubric,
         for entry in raw_quotes:
             cited_side = _preference(entry.get("proposal")) if isinstance(entry, dict) else None
             quote = _quote(entry.get("quote")) if isinstance(entry, dict) else ""
-            if cited_side in ("a", "b") and quote and any(quote in text for text in texts[cited_side]):
+            if (cited_side in ("a", "b") and _is_reason(quote)
+                    and any(quote in text for text in texts[cited_side])):
                 evidence.append(Evidence(cast(Side, cited_side), quote))
             else:
                 dropped += 1
@@ -464,6 +478,7 @@ def _normalize(role: str, raw: str, a: Item, b: Item, rubric: Rubric,
                 index = _digit_int(raw_index)
                 requirement = (requirements[index]
                                if index is not None and 0 <= index < len(requirements) else None)
+                proposed = _quote(quote)
                 status = None
                 if requirement is not None:
                     if requirement.kind == "rule":
@@ -471,9 +486,8 @@ def _normalize(role: str, raw: str, a: Item, b: Item, rubric: Rubric,
                     elif (value := _number(result)) is not None and requirement.limit is not None:
                         status = int(value <= requirement.limit if requirement.kind == "max"
                                      else value >= requirement.limit)
-                proposed = _quote(quote)
                 if (requirement is not None and side in ("a", "b") and status in (0, 1)
-                        and (index, side) not in seen and proposed
+                        and (index, side) not in seen and _is_reason(proposed)
                         and any(proposed in text for text in texts[side])):
                     seen.add((index, side))
                     if status == 0:
@@ -481,6 +495,8 @@ def _normalize(role: str, raw: str, a: Item, b: Item, rubric: Rubric,
                         if requirement.limit is not None:
                             op = ">" if requirement.kind == "max" else "<"
                             explanation = f"{result} {op} {requirement.limit} {requirement.unit}".strip()
+                            if not _states(proposed, result):
+                                explanation += "; the reviewer computed this number, not checked"
                         violations.append(Violation(side, requirement.quote, proposed, explanation))
                     continue
                 if status == 1:
@@ -517,7 +533,7 @@ def _normalize(role: str, raw: str, a: Item, b: Item, rubric: Rubric,
 def compare(
     a: Item,
     b: Item,
-    rubric: Rubric,
+    rubric: RubricData,
     *,
     model: str = MODEL,
     temperature: float = TEMPERATURE,
@@ -573,9 +589,10 @@ def compare(
         debate: list[Review] = []
         flagged = [_violation_sides(review) for review in reviews]
         sides = set().union(*flagged)
+        veto = len(sides) == 1 and sum(bool(s) for s in flagged) >= 2
         first = next((r for r in reviews if r.preferred == "a"), None)
         second = next((r for r in reviews if r.preferred == "b"), None)
-        if len(sides) == 1 and sum(bool(s) for s in flagged) >= 2:
+        if veto:
             winner = opposite(next(iter(sides)))
         elif winner is None and first is not None and second is not None:
             system = load_prompt(f"{folder}/debate.md").body
@@ -595,10 +612,13 @@ def compare(
             debate = [future.result() for future in turns]
             final = {review.role: review.preferred for review in reviews + debate}
             winner = majority(final.values())
+        usable = {r.role: r.preferred for r in reviews + debate}
+        usable_count = sum(vote is not None or (veto and bool(flags))
+                           for vote, flags in zip(usable.values(), flagged, strict=True))
         if caller_swapped:
             winner = _swap_winner(winner)
             reviews = [_swap_review(review) for review in reviews]
             debate = [_swap_review(review) for review in debate]
         return Comparison((winner or "tie") if a != b else "tie",
                           reviews, debate, usage.as_dict(), tuple(r.quote for r in requirements.items),
-                          requirements.parse_failure, extraction.total_tokens)
+                          requirements.parse_failure, extraction.total_tokens, usable_count)

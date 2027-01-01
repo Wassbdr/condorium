@@ -7,9 +7,11 @@ Tests replace `_completion` to run without network access or keys.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -186,10 +188,74 @@ def _provider_params(model: str, params: dict[str, Any]) -> dict[str, Any]:
     return params
 
 
+class MissingAPIKey(RuntimeError):
+    """A known hosted provider has no key: nothing to retry, nothing to send."""
+
+
+# provider -> (key variables, variables that point it at another server)
+PROVIDER_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "nvidia_nim": (("NVIDIA_NIM_API_KEY", "NIM_API_KEY"), ("NVIDIA_NIM_API_BASE",)),
+    "anthropic": (("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"),
+                  ("ANTHROPIC_API_BASE", "ANTHROPIC_BASE_URL")),
+    "openai": (("OPENAI_API_KEY",), ("OPENAI_API_BASE", "OPENAI_BASE_URL")),
+    "gemini": (("GEMINI_API_KEY", "GOOGLE_API_KEY"), ("GEMINI_API_BASE",)),
+}
+
+
+def _dotenv_names() -> set[str]:
+    """Variables LiteLLM will load from a .env file when it is imported."""
+    if os.environ.get("LITELLM_MODE", "DEV") != "DEV":
+        return set()
+    spec = importlib.util.find_spec("litellm")
+    if spec is None or spec.origin is None:
+        return set()
+    for folder in Path(spec.origin).parents:
+        if (folder / ".env").is_file():
+            from dotenv import dotenv_values
+
+            return {name for name, value in dotenv_values(folder / ".env").items() if value}
+    return set()
+
+
+def check_api_key(model: str, request: dict[str, Any]) -> None:
+    """Fail at once, offline and without importing LiteLLM, when the key is surely missing.
+
+    Only known hosted providers are checked. A local or unknown provider, a custom
+    server address or a key set in Python is always let through.
+    """
+    provider, slash, _ = model.partition("/")
+    if not slash:
+        provider = ("openai" if model.startswith("gpt-")
+                    else "anthropic" if model.startswith("claude-") else "")
+    provider = provider.lower()
+    if provider not in PROVIDER_KEYS:
+        return
+    keys, bases = PROVIDER_KEYS[provider]
+    if any(request.get(name) for name in ("api_key", "api_base", "base_url")):
+        return
+    if any(os.environ.get(name) for name in (*keys, *bases)):
+        return
+    litellm = sys.modules.get("litellm")
+    if any(getattr(litellm, name, None) for name in ("api_key", "api_base", f"{provider}_key")):
+        return
+    if _dotenv_names() & {*keys, *bases}:
+        return
+    wanted = " or ".join(keys[:2] if provider != "anthropic" else keys[:1])
+    raise MissingAPIKey(
+        f"No API key for {model}. Set {wanted}. Without a paid key, set CONDORIUM_MODEL to a "
+        "local model (ollama/NAME, or hosted_vllm/NAME with HOSTED_VLLM_API_BASE for an "
+        "OpenAI-compatible server), or run `panel demo`."
+    )
+
+
 def _completion(*, model: str, messages: list[dict], timeout: int, **kwargs: Any) -> str:
     """Single seam to the model provider."""
+    # the price list shipped with LiteLLM is enough: do not download it at start-up
+    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
     import litellm
 
+    # it prints help banners on every failure; the caller reports one line instead
+    litellm.suppress_debug_info = True
     if model.startswith("nvidia_nim/"):
         if ("api_key" not in kwargs and not os.environ.get("NVIDIA_NIM_API_KEY")
                 and (key := os.environ.get("NIM_API_KEY"))):
@@ -204,6 +270,9 @@ def _completion(*, model: str, messages: list[dict], timeout: int, **kwargs: Any
     if (usage := getattr(resp, "usage", None)) is not None:
         record_usage(getattr(usage, "prompt_tokens", 0), getattr(usage, "completion_tokens", 0))
     return resp.choices[0].message.content or ""
+
+
+_provider_completion = _completion
 
 
 def _is_transient(exc: Exception) -> bool:
@@ -249,14 +318,22 @@ _next_slot = 0.0
 _next_model_slot: dict[str, float] = {}
 
 
+def _env_number(name: str, default: float) -> float:
+    value = os.environ.get(name)
+    try:
+        return float(value) if value else default
+    except ValueError:
+        raise ValueError(f"{name} must be a number, not {value!r}.") from None
+
+
 def _spend_call(model: str) -> None:
     """Budget guard (CONDORIUM_MAX_CALLS), client-side pacing (CONDORIUM_RPM)
     and an optional append-only ledger of every attempt (CONDORIUM_CALL_LOG)."""
     global _calls_made, _next_slot
-    limit = os.environ.get("CONDORIUM_MAX_CALLS")
-    rpm = float(os.environ.get("CONDORIUM_RPM") or 15)
+    limit = _env_number("CONDORIUM_MAX_CALLS", 0)
+    rpm = _env_number("CONDORIUM_RPM", 15)
     model_key = re.sub(r"[^A-Z0-9]", "_", model.upper())
-    model_rpm = float(os.environ.get(f"CONDORIUM_RPM_{model_key}") or 0)
+    model_rpm = _env_number(f"CONDORIUM_RPM_{model_key}", 0)
     with _calls_lock:
         budget = _budget.get()
         if budget and budget.rate_limited:
@@ -265,8 +342,8 @@ def _spend_call(model: str) -> None:
             raise CallBudgetExceeded(f"Live call limit of {budget.limit} reached")
         if budget and budget.successes_left is not None and budget.successes_left <= 0:
             raise CallBudgetExceeded("Successful live call budget reached")
-        if limit and _calls_made >= int(limit):
-            raise CallBudgetExceeded(f"CONDORIUM_MAX_CALLS={limit} reached")
+        if limit and _calls_made >= limit:
+            raise CallBudgetExceeded(f"CONDORIUM_MAX_CALLS={limit:g} reached")
         wait = max(_next_slot if rpm > 0 else 0.0,
                    _next_model_slot.get(model, 0.0) if model_rpm > 0 else 0.0) - time.monotonic()
         if wait > 0:
@@ -323,6 +400,11 @@ def complete_text(
             "or unset CONDORIUM_OFFLINE and set NIM_API_KEY or NVIDIA_NIM_API_KEY for a live NIM run."
         )
 
+    budget = _budget.get()
+    spent = budget is not None and budget.limit is not None and budget.attempts >= budget.limit
+    if _completion is _provider_completion and not spent:  # nothing to send, no key needed
+        check_api_key(model, request)
+
     for attempt in range(attempts):
         _spend_call(model)
         try:
@@ -357,6 +439,10 @@ def complete_text(
 _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.MULTILINE)
 
 
+class UnreadableReply(ValueError):
+    """The model replied with something other than the JSON asked for."""
+
+
 def parse_json(raw: str) -> dict | list:
     """Strip markdown fences and surrounding prose, then parse."""
     text = _FENCE_RE.sub("", raw).strip()
@@ -372,7 +458,7 @@ def parse_json(raw: str) -> dict | list:
                 return json.loads(text[start : end + 1])
             except json.JSONDecodeError:
                 continue
-    raise ValueError(f"unparseable JSON from model: {raw[:200]!r}")
+    raise UnreadableReply(f"unparseable JSON from model: {raw[:200]!r}")
 
 
 def complete_json(
@@ -385,16 +471,23 @@ def complete_json(
     seed: int | None = None,
     max_tokens: int | None = None,
     **provider_params: Any,
-) -> dict | list:
-    """Call the model expecting strict JSON; on parse failure, retry once."""
+) -> dict:
+    """Call the model expecting a JSON object; on parse failure, retry once."""
     options = dict(provider_params, model=model, timeout=timeout, temperature=temperature,
                    seed=seed, max_tokens=max_tokens)
     raw = complete_text(system, user, **options)
     try:
-        return parse_json(raw)
+        return _parse_object(raw)
     except ValueError:
         retry_user = (
             f"{user}\n\nYour previous reply was not valid JSON:\n{raw[:1500]}\n"
             "Reply again with ONLY the JSON object, no prose, no code fences."
         )
-        return parse_json(complete_text(system, retry_user, **options))
+        return _parse_object(complete_text(system, retry_user, **options))
+
+
+def _parse_object(raw: str) -> dict:
+    data = parse_json(raw)
+    if not isinstance(data, dict):
+        raise UnreadableReply(f"not a JSON object from model: {raw[:200]!r}")
+    return data

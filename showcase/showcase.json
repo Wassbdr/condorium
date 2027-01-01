@@ -17,8 +17,8 @@
     "gif": "showcase/demo.gif",
     "mp4": "showcase/demo.mp4",
     "poster": "showcase/poster.png",
-    "kind": "replay",
-    "caption": "Replay of a recorded run (01-transit-copilot.json): blind round-1 scores, the believer cap, round-2 revisions, and the disagreements the synthesis reports instead of an average."
+    "kind": "recorded",
+    "caption": "Replay of a recorded run (01-transit-copilot.json, nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b, 2026-12-22): blind round-1 scores, the believer cap, round 2, and disagreements instead of an average. No model is called during the replay."
   },
   "reproduce": [
     "uv venv -p 3.11 && uv pip install -e '.[dev]'",
@@ -28,8 +28,8 @@
   ],
   "results": [
     {
-      "label": "Held-out pairwise accuracy, committee v4 vs ChatEval / single judge (95% CI)",
-      "value": "79% [71%, 86%] vs 63% [55%, 71%] / 49% [38%, 60%]",
+      "label": "Pairwise accuracy on 30 synthetic test pairs sharing flaw templates with dev, committee v4 vs ChatEval (95% CI)",
+      "value": "79% [71%, 87%] vs 58% [50%, 66%]",
       "command": "make bench",
       "setup": "44 held-out pairs (30 synthetic, 14 ICLR), seeds 0, 1, 2, nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b via NIM, 8-CPU client VM, no local GPU"
     },
@@ -53,9 +53,11 @@
     }
   ],
   "limits": [
+    "Accuracy measures the pairwise comparison only; the two-round idea review has no conclusive measurement (3 pairs: committee 0.667, single judges 1.0).",
+    "Synthetic test pairs reuse the three flaw templates of the development pairs, which the committee prompts hint at; on ICLR pairs no difference is demonstrated.",
     "The lexical anti-leak cleaner strips explicit prize strings, whereas paraphrased victory clues survive (tracked as a strict xfail test).",
     "ICLR paper responses are fetched on demand rather than redistributed; the multi-LLM jury leads on the 14-pair ICLR point estimate (82% vs 79%, overlapping CIs).",
-    "The demo GIF replays a recorded evaluation trace; live runs require an LLM provider key or local Ollama endpoint."
+    "The demo GIF replays one recorded run. In the two recorded runs both verdicts are ITERATE, 10 of 11 round-2 scores are 5, and the believer cap never fires: only the tests show it."
   ],
   "role": "Sole developer. Designed and built the LangGraph multi-agent committee, code-enforced anti-sycophancy rules, pairwise comparison engine, benchmark harness and web UI.",
   "repo": "https://github.com/Wassbdr/condorium"

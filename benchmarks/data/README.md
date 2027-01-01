@@ -10,7 +10,8 @@ leave `test` alone until measurement.
 ## Synthetic proposals
 
 Version 2 of [`pairs.jsonl`](pairs.jsonl) has 38 pairs across 15 domains
-(8 dev, 30 test). The domains do not overlap across splits. Both proposals
+(8 dev, 30 test). The domains do not overlap across splits, but the three
+kinds of fatal defect are the same in both, and the committee's prompts hint at them. Both proposals
 start with the same problem and constraints. Spotting the fatal defect
 requires checking shifts against scope and capacity, tallying fixed and
 per-unit charges against a cap, or recognizing that a detailed handoff
@@ -92,7 +93,8 @@ and every original tone and verbosity variant of the selected pairs.
 Omit the option to run the full split.
 
 The runner writes per-decision JSON to `benchmarks/results/<split>.json`
-and a report to `benchmarks/results.md`. To record a measured iteration,
+and a report to `benchmarks/results.md`, replacing the previous one
+(use `--results-dir` to write elsewhere). To record a measured iteration,
 append its split, seeds and method metrics to [`iterations.yaml`](../iterations.yaml).
 The renderer includes the history on each run and shows deltas only when
 the split and seeds match the previous iteration. The benchmark resumes through request
@@ -105,28 +107,29 @@ rows plus the allowed new successful responses. Use the same append-only cache
 and ceiling on every run; do not share the cache with other running benchmarks.
 The pairwise CLI defaults to 30 requests per minute across all workers.
 Set `CONDORIUM_RPM` lower when sharing a key. Do not publish responses
-that quote unlicensed ICLR text. The published held-out cache includes the
-synthetic responses only; replaying the ICLR cases without live calls
-requires the original private response cache.
+that quote unlicensed ICLR text. No response cache and no per-decision
+output is published in this repository: only the aggregated report,
+[`results.md`](../results.md). A clone cannot recompute it without new
+live calls.
 
 The judge, ChatEval, committee, and one jury member use
 `nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b` with thinking disabled.
 The other jury members use `nvidia_nim/poolside/laguna-xs-2.1` and
 `nvidia_nim/moonshotai/kimi-k3.1-pro`. The benchmark requests non-thinking mode
 and caps Kimi's output at 768 tokens. An invalid ballot is recorded
-as an abstention, but still counts toward the number of ballots needed for
-a majority. If NIM still returns HTTP 429 after retries, the command saves
+as an abstention. In the jury it still counts toward the number of ballots
+needed for a majority. In the committee it does not: the majority is taken among
+the reviewers who voted. The report gives one total of unreadable replies for all
+methods, and the per-decision outputs are not published, so the files here cannot
+split that total by method. If NIM still returns HTTP 429 after retries, the command saves
 partial results and exits with status 75.
 
-The committee retries a review once at 768 output tokens when the original
-384-token response fails to parse and reported usage reached that cap.
-
-To replay only matching cached responses without fetching ICLR text or
-making live calls:
+To replay the responses already in your own cache without making live calls
+(the separate results directory keeps the published `results.md` untouched):
 
 ```sh
 CONDORIUM_OFFLINE=0 panel bench pairwise --split dev --seeds 0 \
-  --limit 2 --max-calls 0
+  --limit 2 --max-calls 0 --results-dir /tmp/condorium-replay/results
 ```
 
 The [recorded baseline](../results.md#iterations) used evaluation set v1

@@ -101,6 +101,12 @@ def test_compare_input_errors(tmp_path):
         assert expected in output.stderr
 
 
+def test_a_weight_is_refused_with_what_to_do_instead():
+    row = {"name": "cost", "description": "Check cost.", "weight": 2}
+    with pytest.raises(ValueError, match="weight is not supported.*description what matters most"):
+        Rubric.from_dict({"name": "Delivery", "criteria": [row]})
+
+
 def test_compare_authentication_error(monkeypatch):
     class AuthenticationError(RuntimeError):
         pass
@@ -128,5 +134,56 @@ def test_compare_offline_miss(monkeypatch, tmp_path):
 def test_compare_ui_callback():
     rubric = json.dumps(RUBRIC)
     assert "Winner: Proposal A" in run_comparison("Reuse existing equipment.", "Buy new.", rubric)
-    assert "Item B.text must be non-empty" in run_comparison("Reuse existing equipment.", "", rubric)
+    assert "Item B is empty" in run_comparison("Reuse existing equipment.", "", rubric)
     assert "Error: rubric.criteria is required" in run_comparison("A", "B", "name: Delivery")
+
+
+@pytest.mark.parametrize("command", ["compare", "rank"])
+@pytest.mark.parametrize("name", ["a.pdf", "b.docx", "notes.json", "plans/a", "..\\a"])
+def test_an_absent_file_is_not_judged_as_a_proposal(tmp_path, monkeypatch, command, name):
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, [command, name, "Buy new equipment."])
+    assert result.exit_code == 1 and result.stdout == "", result.output
+    assert f"no file named {name}" in result.stderr and "--text" in result.stderr
+    assert len(result.stderr.splitlines()) == 1
+
+
+@pytest.mark.parametrize("name", ["a.pdf", "a.docx", "a.md", "a"])
+def test_a_binary_file_says_to_convert_it(tmp_path, name):
+    path = tmp_path / name
+    path.write_bytes(b"%PDF-1.7\nplain ascii" if name.endswith("pdf") else b"PK\x03\x04\x00\x00")
+    for args in (["compare", str(path), "B"], ["eval", "--file", str(path)]):
+        result = runner.invoke(app, args)
+        assert result.exit_code == 1 and "Convert it to plain text" in result.stderr, result.output
+        assert len(result.stderr.splitlines()) == 1
+
+
+def test_a_sentence_with_a_slash_or_a_number_stays_text():
+    for value in ("Reuse existing equipment. Use and/or borrow", "3.5", "Reuse."):
+        result = runner.invoke(app, ["compare", value, "Buy new equipment.", "--json"])
+        assert "no file named" not in result.stderr, value
+
+
+def test_criterion_scores_are_in_the_text_output(monkeypatch):
+    def complete(*, model, messages, timeout, **kwargs):
+        system, user = messages[0]["content"], messages[1]["content"]
+        first = "a" if user.find("Reuse") < user.find("Buy") else "b"
+        other = "b" if first == "a" else "a"
+        scores = {first: {"cost": 5, "risk": 4}, other: {"cost": 2, "risk": 1}}
+        if "the Skeptic" in system:
+            scores = {first: {}, other: {}}
+        return json.dumps({"preferred": first, "confidence": 4, "scores": scores,
+                           "evidence": [{"proposal": first, "quote": "Reuse"}]})
+
+    monkeypatch.setattr(llm, "_completion", complete)
+    rubric = {"name": "R", "criteria": [{"name": n, "description": "D."} for n in ("cost", "risk")]}
+    for first, second, cost, risk in (("Reuse.", "Buy.", "5/2", "4/1"),
+                                      ("Buy.", "Reuse.", "2/5", "1/4")):
+        output = run_comparison(first, second, json.dumps(rubric))
+        assert ("Scores out of 5, Proposal A/Proposal B, by judge, skeptic, scientist\n"
+                f"  cost: {cost}, -, {cost}\n  risk: {risk}, -, {risk}\n") in output
+
+
+def test_the_scores_stay_short():
+    output = run_comparison("Reuse existing equipment.", "Buy new.", json.dumps(RUBRIC))
+    assert "Scores out of 5" in output and "  cost: 4/4, 4/4, 4/4" in output

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -13,6 +14,62 @@ VERDICT_STYLE = {"GO": "bold green", "ITERATE": "bold yellow", "PIVOT": "bold re
 
 def format_score(score: object) -> str:
     return "∅" if score is None else str(score)
+
+
+def disagreement_note(record: dict, disagreement: dict) -> str:
+    """How far apart the named agents are.
+
+    `gap` is declared by the model. It is recomputed from the round-2 scores when
+    every named agent has one, and a mismatch is reported next to the real value.
+    """
+    def words(gap: float) -> str:
+        if gap == 0:
+            return "same score, different reasons"
+        return f"scores {gap:g} point{'' if gap == 1 else 's'} apart"
+
+    declared = disagreement.get("gap")
+    if not isinstance(declared, (int, float)) or isinstance(declared, bool):
+        declared = None
+    round2 = record.get("round2") or {}
+    agents = disagreement.get("agents") or []
+    scores = [(round2.get(str(agent).lower()) or {}).get("score") for agent in agents]
+    known = [s for s in scores if isinstance(s, (int, float))]
+    if len(agents) < 2 or len(known) < len(agents):
+        return "gap not given" if declared is None else f"{words(declared)}, as declared by the model"
+    actual = max(known) - min(known)
+    if declared is None or declared == actual:
+        return words(actual)
+    return f"{words(actual)}; the model declared a gap of {declared:g}"
+
+
+def debate_result(record: dict) -> str | None:
+    """The outcome of the targeted debate, or None when there was none."""
+    debate = record.get("debate") or {}
+    synthesis = record.get("synthesis") or {}
+    update = debate.get("update") or {}
+    outcome = synthesis.get("debate_outcome") or update.get("debate_outcome")
+    conclusion = synthesis.get("debate_conclusion") or update.get("conclusion")
+    if not debate.get("responses") and not outcome:
+        return None
+    parts = [outcome or "no outcome recorded"]
+    if debate.get("topic"):
+        parts[0] += f" (on: {debate['topic']})"
+    positions = [f"{agent} {reply['position_after']}"
+                 for agent, reply in (debate.get("responses") or {}).items()
+                 if (reply or {}).get("position_after")]
+    if positions:
+        parts.append(f"Positions after: {', '.join(positions)}.")
+    if conclusion:
+        parts.append(conclusion)
+    return " ".join(parts) if len(parts) == 1 else f"{parts[0]}. " + " ".join(parts[1:])
+
+
+def _disagreement_line(record: dict, d: dict) -> str:
+    crit = " [red](critical)[/red]" if d.get("critical") else ""
+    agents = ", ".join(d.get("agents", []))
+    return (f"\n[bold]Disagreement[/bold]{crit}: {escape(d.get('topic', ''))} "
+            f"[dim]({escape(agents)}: {disagreement_note(record, d)})[/dim]\n"
+            f"  {escape(d.get('positions', ''))}")
 
 
 def show_evaluation(record: dict) -> None:
@@ -35,7 +92,10 @@ def show_evaluation(record: dict) -> None:
     r1, r2 = record.get("round1", {}), record.get("round2", {})
     for name in sorted(set(r1) | set(r2)):
         o1, o2 = r1.get(name, {}), r2.get(name, {})
-        revised = o2.get("revision") not in (None, "", "maintained")
+        # the score decides: a model can lower its score and still write "maintained"
+        said = str(o2.get("revision") or "maintained").lower()
+        revised = bool(o2) and (o1.get("score") != o2.get("score")
+                                or not said.startswith("maintained"))
         flags = []
         if revised:
             flags.append("↺")
@@ -53,13 +113,10 @@ def show_evaluation(record: dict) -> None:
     verdict = syn.get("verdict", "?")
     lines = [f"[{VERDICT_STYLE.get(verdict, 'bold')}]{verdict}[/]  {syn.get('consensus', '')}"]
     for d in syn.get("disagreements") or []:
-        crit = " [red](critical)[/red]" if d.get("critical") else ""
-        lines.append(f"\n[bold]Disagreement[/bold]{crit}: {d.get('topic', '')} "
-                     f"[dim](gap {d.get('gap', '?')}: {', '.join(d.get('agents', []))})[/dim]\n"
-                     f"  {d.get('positions', '')}\n  [dim]{d.get('why_it_matters', '')}[/dim]")
-    if syn.get("debate_outcome"):
-        lines.append(f"\n[bold]Targeted debate[/bold]: {syn['debate_outcome']}: "
-                     f"{syn.get('debate_conclusion', '')}")
+        lines.append(f"{_disagreement_line(record, d)}\n"
+                     f"  [dim]{escape(d.get('why_it_matters', ''))}[/dim]")
+    if debate := debate_result(record):
+        lines.append(f"\n[bold]Targeted debate[/bold]: {escape(debate)}")
     lines.append(f"\n[bold]Next action[/bold]: {syn.get('action', '')}")
     console.print(Panel("\n".join(lines), title="Synthesis", border_style="magenta"))
 
@@ -79,13 +136,22 @@ def believer_cap(record: dict) -> float | None:
     return None if med is None else med + 3
 
 
-REPLAY_BANNER = ("[bold black on yellow] REPLAY OF A RECORDED RUN [/] "
-                 "[dim]no LLM call, no API key: outputs were recorded from a past live run[/dim]")
+def trace_label(record: dict) -> tuple[str, str]:
+    """What a trace file is: only scripts/record_trace.py writes a `recorded` block."""
+    recorded = record.get("recorded")
+    if recorded:
+        return ("REPLAY OF A RECORDED RUN",
+                f"no LLM call now: outputs recorded with {recorded.get('model', '?')} "
+                f"on {recorded.get('date_utc', '?')}")
+    if (record.get("idea") or {}).get("provenance") == "demo":
+        return ("ILLUSTRATIVE EXAMPLE",
+                "written by hand in the trace format, not a model run; no LLM call, no API key")
+    return ("SAVED TRACE", "shown from a file: no LLM call")
 
 
 def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> None:
-    """Replay one recorded evaluation step by step: blind round 1, the
-    believer cap, round 2 revisions, then disagreements (never an average)."""
+    """Show one evaluation trace step by step: blind round 1, the
+    believer cap (limit recomputed here; everything else is read from the trace), round 2 revisions, then disagreements (never an average)."""
     import time
 
     def step() -> None:
@@ -93,7 +159,9 @@ def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> Non
             time.sleep(pause)
 
     idea = record.get("idea", {})
-    console.print(REPLAY_BANNER)
+    label, detail = trace_label(record)
+    banner = f"[bold black on yellow] {label} [/] [dim]{detail}[/dim]"
+    console.print(banner)
     if source:
         console.print(f"[dim]trace: {source}[/dim]")
     console.rule(f"[bold]{idea.get('title', record.get('eval_id', '?'))}")
@@ -121,7 +189,7 @@ def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> Non
         console.print(Panel(
             f"believer round-2 score ≤ median(others' blind scores) + 3 = [bold]{limit:g}[/bold]"
             f"\nbeliever asked for {raw}  ->  {state}",
-            title="Anti-sycophancy cap (enforced in code)", border_style="red"))
+            title="Believer cap: the limit is recomputed by the code", border_style="red"))
         step()
 
     deliberation = Table(title="Round 2: after reading every round-1 opinion",
@@ -144,13 +212,12 @@ def show_deliberation(record: dict, pause: float = 0.0, source: str = "") -> Non
     lines = [f"[{VERDICT_STYLE.get(verdict, 'bold')}]{verdict}[/]  {syn.get('consensus', '')}",
              "[dim]No average is computed: the disagreements are the output.[/dim]"]
     for d in syn.get("disagreements") or []:
-        crit = " [red](critical)[/red]" if d.get("critical") else ""
-        lines.append(f"\n[bold]Disagreement[/bold]{crit}: {d.get('topic', '')} "
-                     f"[dim](gap {d.get('gap', '?')}: {', '.join(d.get('agents', []))})[/dim]\n"
-                     f"  {d.get('positions', '')}")
+        lines.append(_disagreement_line(record, d))
+    if debate := debate_result(record):
+        lines.append(f"\n[bold]Targeted debate[/bold]: {escape(debate)}")
     lines.append(f"\n[bold]Next action[/bold]: {syn.get('action', '')}")
     console.print(Panel("\n".join(lines), title="Synthesis", border_style="magenta"))
-    console.print(REPLAY_BANNER)
+    console.print(banner)
 
 
 def show_ranking(run: dict, evaluations: list[dict] | None = None) -> None:

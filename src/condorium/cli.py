@@ -11,16 +11,105 @@ import typer
 from rich.panel import Panel
 from rich.prompt import Confirm, IntPrompt, Prompt
 
+from . import __version__
 from .analytics import traces
-from .compare_cli import compare_command
+from .compare_cli import compare_command, rank_command
+from .comparison import comparison_error, read_text_file, size_warning
 from .config import SETTINGS
 from .display import console, show_evaluation, show_prefilter, show_ranking
+from .llm import UnreadableReply
 
-app = typer.Typer(help="A calibrated idea committee: no flattery, no lazy rejection.",
+GENERATORS = ("hackathon", "scientist", "historian")
+
+app = typer.Typer(help="Choose between written proposals with your own criteria, and check every "
+                       "reason in the text.",
                   no_args_is_help=True, pretty_exceptions_show_locals=False)
 bench_app = typer.Typer(invoke_without_command=True)
 app.add_typer(bench_app, name="bench")
 app.command("compare")(compare_command)
+app.command("rank")(rank_command)
+
+
+def _print_version(value: bool):
+    if value:
+        print(f"condorium {__version__}")
+        raise typer.Exit
+
+
+@app.callback()
+def _root(
+    version: bool = typer.Option(False, "--version", callback=_print_version, is_eager=True,
+                                 help="Show the version and exit."),
+):
+    pass
+
+
+def _fail(message: object) -> typer.Exit:
+    typer.echo(f"Error: {message}", err=True)
+    return typer.Exit(1)
+
+
+def _missing_extra(name: str) -> typer.Exit:
+    return _fail(f'this needs the {name} extra: uv tool install --force "condorium[{name}] @ '
+                 'git+https://github.com/Wassbdr/condorium"')
+
+
+def _check_lang(lang: str) -> None:
+    if lang != "en" and not (SETTINGS.agents_dir / lang / "committee").is_dir():
+        raise _fail(f"there are no prompts in {lang!r}. The languages are en, fr.")
+
+
+def _check_sources(sources: list[str]) -> None:
+    unknown = [source for source in sources if source not in GENERATORS]
+    if unknown or not sources:
+        raise _fail(f"no idea source named {', '.join(unknown) or 'at all'}. "
+                    f"The sources are {', '.join(GENERATORS)}.")
+
+
+def _check_mode(mode: str) -> None:
+    """Refuse a mode that convenes nobody: it would still print a verdict."""
+    from .prompts import committee_prompts
+
+    if not committee_prompts(mode):
+        raise _fail(f"no reviewer takes part in mode {mode!r}. The modes are general, hackathon.")
+
+
+def _read_input(path: Path) -> str:
+    try:
+        return read_text_file(path, "file")
+    except ValueError as exc:
+        raise _fail(exc) from None
+
+
+def _saved(eval_id: str) -> dict:
+    try:
+        return traces.load_eval(eval_id)
+    except traces.TraceError as exc:
+        raise _fail(exc) from None
+
+
+def _viz():
+    """The charts need plotly, which only the `report` extra installs."""
+    try:
+        from .analytics import viz
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").split(".")[0] != "plotly":
+            raise
+        raise _missing_extra("report") from None
+    return viz
+
+
+def _run_script(name: str, target: str) -> typer.Exit:
+    """Run a maintenance script, which only a clone of the repository has."""
+    import subprocess
+    import sys
+
+    script = SETTINGS.root / "scripts" / name
+    if not script.is_file():
+        return _fail(f"this command needs a clone of the repository: no {script}.")
+    if not target.startswith(("http://", "https://")) and not Path(target).is_file():
+        return _fail(f"no file named {target}.")
+    return typer.Exit(subprocess.call([sys.executable, str(script), target]))
 
 
 def _answer_interrupt(payload: dict):
@@ -59,10 +148,19 @@ def _run_graph(initial: dict, thread_id: str) -> dict:
 
     graph = compile_main_graph(initial.get("lang"), checkpointer=get_checkpointer())
     config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 120}
-    result = graph.invoke(initial, config)
-    while result.get("__interrupt__"):
-        answer = _answer_interrupt(result["__interrupt__"][0].value or {})
-        result = graph.invoke(Command(resume=answer), config)
+    try:
+        result = graph.invoke(initial, config)
+        while result.get("__interrupt__"):
+            answer = _answer_interrupt(result["__interrupt__"][0].value or {})
+            result = graph.invoke(Command(resume=answer), config)
+    except Exception as exc:
+        # model, provider and key problems get one line; anything else keeps its traceback
+        ours = isinstance(exc, ValueError) and not isinstance(exc, UnreadableReply)
+        message = None if ours else comparison_error(exc, SETTINGS.model)
+        if message is None:
+            raise
+        typer.echo(f"Error: {message}", err=True)
+        raise typer.Exit(1) from None
     return result
 
 
@@ -73,7 +171,10 @@ def _show_results(result: dict) -> None:
         except FileNotFoundError:
             show_evaluation(record)
     if result.get("ranking"):
-        show_ranking(result, result.get("evaluations", []))
+        from .graph.build import provenances
+
+        evaluations = result.get("evaluations", [])
+        show_ranking({**result, "provenances": provenances(evaluations)}, evaluations)
     if result.get("run_id"):
         console.print(f"[dim]run saved: evaluations/{result['run_id']}/run.json[/dim]")
 
@@ -90,9 +191,13 @@ def eval(
     lang: str = typer.Option("en", help="Prompt language (en, fr)"),
 ):
     """Evaluate one idea with the full committee (2 rounds + synthesis)."""
-    raw = file.read_text(encoding="utf-8") if file else (idea or "")
+    _check_mode(mode)
+    _check_lang(lang)
+    raw = _read_input(file) if file else (idea or "")
     if not raw.strip():
         raise typer.BadParameter("give an idea inline or via --file")
+    if warning := size_warning(raw):
+        typer.echo(warning, err=True)
     run_id = traces.new_id("run", "eval")
     result = _run_graph({
         "command": "eval", "mode": mode, "raw_input": raw,
@@ -117,6 +222,9 @@ def generate(
     lang: str = typer.Option("en"),
 ):
     """Generate ideas from ONE source, pre-filter, evaluate the survivors."""
+    _check_mode(mode)
+    _check_lang(lang)
+    _check_sources([source])
     run_id = traces.new_id("run", f"gen-{source}")
     result = _run_graph({
         "command": "generate", "sources": [source], "mode": mode, "theme": theme,
@@ -141,36 +249,52 @@ def tournament(
     lang: str = typer.Option("en"),
 ):
     """Multiple generators -> pre-filter -> committee (provenance masked) -> Clerk ranking."""
-    ctx = context.read_text(encoding="utf-8") if context else ""
+    _check_mode(mode)
+    _check_lang(lang)
+    chosen = [s.strip() for s in sources.split(",") if s.strip()]
+    _check_sources(chosen)
+    ctx = _read_input(context) if context else ""
+    if not os.environ.get("CONDORIUM_CACHE"):
+        console.print("[dim]tip: set CONDORIUM_CACHE to a directory so that re-running "
+                      "this command does not bill identical requests twice[/dim]")
     run_id = traces.new_id("run", "tournament")
     result = _run_graph({
-        "command": "tournament", "sources": [s.strip() for s in sources.split(",") if s.strip()],
+        "command": "tournament", "sources": chosen,
         "mode": mode, "theme": theme, "duration": duration, "context": ctx,
         "official_criteria": criteria, "constraints": constraints,
         "n_ideas": n, "top": top, "lang": lang, "run_id": run_id,
     }, run_id)
     _show_results(result)
-    console.print("[dim]interrupted? re-run the same command: the SqliteSaver "
-                  "checkpoint resumes without re-paying completed calls[/dim]")
 
 
 @app.command()
 def demo(
     traces_: Optional[list[Path]] = typer.Argument(None, metavar="[TRACE.json]...",
-                                                    help="Recorded traces (default: bundled)"),
+                                                    help="Trace files (default: two recorded runs)"),
+    illustrative: bool = typer.Option(False, "--illustrative",
+                                      help="Show the two hand-written examples instead"),
     pause: float = typer.Option(0.0, help="Seconds between deliberation steps"),
 ):
-    """Replay recorded evaluations step by step (offline, no API key needed)."""
+    """Step through recorded runs, examples or saved traces (offline, no API key needed)."""
     from .display import show_deliberation
 
-    fixtures = traces_ or sorted(SETTINGS.demo_dir.glob("*.json"))
+    if traces_ and illustrative:
+        raise typer.BadParameter("give trace files or --illustrative, not both")
+    folder = SETTINGS.illustrative_dir if illustrative else SETTINGS.demo_dir
+    fixtures = traces_ or sorted(folder.glob("*.json"))
     if not fixtures:
-        console.print(f"[red]no recorded traces found in {SETTINGS.demo_dir}[/red]")
+        console.print(f"[red]no traces found in {folder}[/red]")
         raise typer.Exit(1)
     for f in fixtures:
-        show_deliberation(json.loads(f.read_text(encoding="utf-8")), pause=pause, source=f.name)
-    console.print(f"\n[bold]Replayed {len(fixtures)} recorded run(s)[/bold]: no model was "
-                  "called. Set an API key (any LiteLLM provider) for live evaluations.")
+        try:
+            record = traces.read_trace(f)
+        except traces.TraceError as exc:
+            raise _fail(exc) from None
+        show_deliberation(record, pause=pause, source=f.name)
+    console.print(f"\n[bold]Showed {len(fixtures)} trace(s)[/bold]: no model was "
+                  "called now. Set an API key (any LiteLLM provider) for live evaluations.")
+    if not traces_ and not illustrative:
+        console.print("[dim]Hand-written examples of the format: panel demo --illustrative[/dim]")
 
 
 @app.command()
@@ -179,7 +303,8 @@ def history():
     from rich.table import Table
 
     table = Table(title="Evaluations")
-    for col in ("eval id", "idea", "mode", "verdict"):
+    table.add_column("eval id", no_wrap=True)  # whole, to paste into `panel show`
+    for col in ("idea", "mode", "verdict"):
         table.add_column(col)
     for rec in traces.list_evals():
         table.add_row(rec.get("eval_id", "?"), rec.get("idea", {}).get("title", "?"),
@@ -190,7 +315,7 @@ def history():
 @app.command()
 def show(eval_id: str):
     """Display one saved evaluation."""
-    show_evaluation(traces.load_eval(eval_id))
+    show_evaluation(_saved(eval_id))
 
 
 @app.command()
@@ -204,51 +329,42 @@ def graph():
 @app.command()
 def ingest(target: str):
     """Ingest a hackathon winner (URL or file) into the knowledge base + graph."""
-    import subprocess
-    import sys
-
-    script = SETTINGS.root / "scripts" / "ingest_winners.py"
-    raise typer.Exit(subprocess.call([sys.executable, str(script), target]))
+    raise _run_script("ingest_winners.py", target)
 
 
 @app.command()
 def bootstrap(dataset: Path = typer.Option(..., "--dataset", help="Devpost-style dataset path")):
     """Populate the winners base + knowledge graph from a public dataset."""
-    import subprocess
-    import sys
-
-    script = SETTINGS.root / "scripts" / "bootstrap_from_dataset.py"
-    raise typer.Exit(subprocess.call([sys.executable, str(script), str(dataset)]))
+    raise _run_script("bootstrap_from_dataset.py", str(dataset))
 
 
 @app.command()
 def report(eval_id: str):
     """Self-contained HTML report (plotly) for one evaluation."""
-    from .analytics.viz import eval_report
-
+    _saved(eval_id)
+    eval_report = _viz().eval_report
     console.print(f"report: {eval_report(eval_id)}")
 
 
 @app.command()
 def dashboard():
     """Aggregated HTML dashboard over the whole history."""
-    from .analytics.viz import dashboard as build_dashboard
-
-    console.print(f"dashboard: {build_dashboard()}")
+    console.print(f"dashboard: {_viz().dashboard()}")
 
 
 @app.command()
 def ui(port: int = typer.Option(7860, help="Port"),
+       host: str = typer.Option("127.0.0.1", "--host", envvar="CONDORIUM_UI_HOST",
+                                help="Address to listen on; 0.0.0.0 exposes it to your network"),
        share: bool = typer.Option(False, help="Public Gradio link")):
-    """Web UI: live deliberation, or replay of a recorded run (no key)."""
+    """Web UI: live deliberation, comparison, or recorded and example traces (no key)."""
     try:
         from .ui import build_app
 
         app_ = build_app()
     except ImportError:
-        console.print('[red]install the UI extra: pip install "condorium[ui]"[/red]')
-        raise typer.Exit(1) from None
-    app_.queue().launch(server_name="0.0.0.0", server_port=port, share=share)
+        raise _missing_extra("ui") from None
+    app_.queue().launch(server_name=host, server_port=port, share=share)
 
 
 @app.command()
@@ -279,7 +395,10 @@ def bench(
     committee vs single judge (`--versus`)."""
     if ctx.invoked_subcommand is not None:
         return
+    if dataset and not dataset.is_file():
+        raise _fail(f"no file named {dataset}.")
     if versus:
+        _check_mode(mode)
         from .bench.versus import readme_table as versus_table
         from .bench.versus import run_versus
 
@@ -323,7 +442,7 @@ def bench_pairwise(
     from .bench.pairset import DEFAULT_RUBRIC, PAPER_RUBRIC, Split, load_rubric
     from .bench.pairwise import load_pairs, run_pairwise
     from .bench.pairwise_metrics import write_results
-    from .llm import OfflineCacheMiss
+    from .llm import MissingAPIKey, OfflineCacheMiss
 
     if split not in ("dev", "test"):
         raise typer.BadParameter("Choose dev or test.", param_hint="--split")
@@ -361,7 +480,7 @@ def bench_pairwise(
             previous_report=previous_report,
         )
         write_results(report, output, iterations_path=root / "iterations.yaml")
-    except (OSError, ValueError, OfflineCacheMiss) as exc:
+    except (OSError, ValueError, OfflineCacheMiss, MissingAPIKey) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(1) from exc
     typer.echo(f"Wrote {len(report['decisions'])} decisions to {output / f'{split}.json'}. "
@@ -385,6 +504,7 @@ def pitch(eval_id: str):
     """Assemble the pitch pack from the stored evaluation (no new LLM calls)."""
     from .pitch import build_pitch
 
+    _saved(eval_id)
     console.print(f"pitch pack: {build_pitch(eval_id)}")
 
 
@@ -409,9 +529,12 @@ def coach(dry_run: bool = typer.Option(False, "--dry-run",
         if dry_run:
             continue
         if Confirm.ask("Apply this diff?", default=False):
-            coach_mod.apply_proposal(p)
-            accepted += 1
-            console.print("[green]applied + journaled in agents/CHANGELOG.md[/green]")
+            if coach_mod.apply_proposal(p):
+                accepted += 1
+                console.print("[green]applied + journaled in agents/CHANGELOG.md[/green]")
+            else:
+                console.print("[yellow]not applied: the rule it quotes is no longer in the "
+                              "file[/yellow]")
         else:
             console.print("[yellow]skipped[/yellow]")
     if dry_run:
@@ -425,19 +548,9 @@ def record(eval_id: str, result: str = typer.Option(..., "--result", help='e.g. 
     """Record the real-world outcome vs the committee's prediction."""
     from .record import record_result
 
+    _saved(eval_id)
     outcome = record_result(eval_id, result)
     console.print(f"recorded: {outcome['verdict']} predicted, real result: {result}")
-
-
-@app.command()
-def population(eval_id: str):
-    """Phase 2 (stub): simulated population reaction to an evaluated idea."""
-    from .population import simulate
-
-    try:
-        simulate(eval_id)
-    except NotImplementedError as e:
-        console.print(f"[yellow]{e}[/yellow]")
 
 
 def main() -> None:
